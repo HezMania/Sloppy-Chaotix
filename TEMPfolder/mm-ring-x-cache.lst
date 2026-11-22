@@ -1,0 +1,317 @@
+00000000                             org $7F000
+0007F000 =00000001                  Hybrid32X equ 1
+0007F000 =0001AEAC                  DisplaySprite equ $1AEAC
+0007F000 =00019592                  Map_Ring equ $19592
+0007F000 =00001402                  Mars_QueueLostRing equ $1402
+0007F000 =000111B4                  PlaySound_Special equ $111B4
+0007F000 =000193DA                  RLoss_Delete equ $193DA
+0007F000 =0001955E                  RLoss_FloorDist equ $1955E
+0007F000 =00019298                  RingLoss equ $19298
+0007F000 =FFFFFE1D                  f_ringcount equ $FFFFFE1D
+0007F000 =00000028                  obColType equ $28
+0007F000 =00000022                  obFrame equ $22
+0007F000 =0000001E                  obHeight equ $1E
+0007F000 =00000018                  obVelX equ $18
+0007F000 =0000001A                  obVelY equ $1A
+0007F000 =00000010                  obX equ $10
+0007F000 =00000014                  obY equ $14
+0007F000 =000234A8                  object equ $234A8
+0007F000 =0000004A                  object_size equ $4A
+0007F000 =000000C6                  sfx_RingLoss equ $C6
+0007F000 =FFFFFEC7                  v_ani3_frame equ $FFFFFEC7
+0007F000 =FFFFFEC6                  v_ani3_time equ $FFFFFEC6
+0007F000 =FFFFFE1B                  v_lifecount equ $FFFFFE1B
+0007F000 =FFFFF72E                  v_limitbtm2 equ $FFFFF72E
+0007F000 =FFFFD940                  v_lvlobjspace equ $FFFFD940
+0007F000 =FFFFF500                  v_objspace_end equ $FFFFF500
+0007F000 =FFFFFE20                  v_rings equ $FFFFFE20
+0007F000 =FFFFFE0F                  v_vbla_byte equ $FFFFFE0F
+0007F000                            RLoss_Count:	; Routine 0
+0007F000 2248                       		movea.l	a0,a1
+0007F002 7A00                       		moveq	#0,d5
+0007F004 3A38 FE20                  		move.w	(v_rings).w,d5	; check number of rings you have
+0007F008 7020                       		moveq	#32,d0
+0007F00A BA40                       		cmp.w	d0,d5		; do you have 32 or more?
+0007F00C 6500                       		bcs.s	@belowmax	; if not, branch
+0007F00E 3A00                       		move.w	d0,d5		; if yes, set d5 to 32
+0007F010                            
+0007F010                            	@belowmax:
+0007F010 5345                       		subq.w	#1,d5
+0007F012 45F8 D940                  		lea	(v_lvlobjspace).w,a2 ; monotonic allocation cursor for the burst
+0007F016 11FC 00FF FEC6             		move.b	#-1,(v_ani3_time).w
+0007F01C 47FA 0000                          lea RLoss_LaunchVelocities(pc),a3
+0007F020 49FA 0000                          lea RLoss_LaunchXVelocities(pc),a4
+0007F024                                    ; One shared four-long header, copied without touching fractional
+0007F024                                    ; positions. Allocation preserves the original ascending slot order.
+0007F024 203C 0001 9298                     move.l #RingLoss,d0
+0007F02A 223C 4402 0008                     move.l #$44020008,d1
+0007F030 243C 0180 27B2                     move.l #$018027B2,d2
+0007F036 263C 0001 9592                     move.l #Map_Ring,d3
+0007F03C 3828 0010                          move.w obX(a0),d4
+0007F040 3C28 0014                          move.w obY(a0),d6
+0007F044 6000                       		bra.s	@makerings
+0007F046                            ; ===========================================================================
+0007F046                            
+0007F046                            	@loop:
+0007F046 224A                               movea.l a2,a1
+0007F048                            @scan:
+0007F048 B2FC F500                          cmpa.w #v_objspace_end&$FFFF,a1
+0007F04C 6400 0000                          bhs.w @resetcounter
+0007F050 4A91                               tst.l (a1)
+0007F052 6700                               beq.s @free
+0007F054 43E9 004A                          lea object_size(a1),a1
+0007F058 60EE                               bra.s @scan
+0007F05A                            @free:
+0007F05A 45E9 004A                          lea object_size(a1),a2
+0007F05E                            
+0007F05E                            @makerings:
+0007F05E 48D1 000F                          movem.l d0-d3,(a1)
+0007F062 337C 0808 001E                     move.w #$0808,obHeight(a1)
+0007F068 3344 0010                          move.w d4,obX(a1)
+0007F06C 3346 0014                          move.w d6,obY(a1)
+0007F070 137C 0047 0028             		move.b	#$47,obColType(a1)
+0007F076                                    ; Precomputed from the original sine/shift/mirror sequence.
+0007F076 235B 0018                          move.l (a3)+,obVelX(a1)
+0007F07A 235C 0030                          move.l (a4)+,$30(a1)
+0007F07E 51CD FFC6                  		dbf	d5,@loop	; repeat for number of rings (max 31)
+0007F082                            
+0007F082                            @resetcounter:
+0007F082 31FC 0000 FE20             		move.w	#0,(v_rings).w	; reset number of rings to zero
+0007F088 11FC 0080 FE1D             		move.b	#$80,(f_ringcount).w ; update ring counter
+0007F08E 11FC 0000 FE1B             		move.b	#0,(v_lifecount).w
+0007F094 303C 00C6                  		move.w #sfx_RingLoss,d0
+0007F098 4EB9 0001 11B4                     jsr (PlaySound_Special).l	; play ring loss sound
+0007F09E                            
+0007F09E                            RLoss_Bounce:	; Routine 2
+0007F09E 1178 FEC7 0022             		move.b	(v_ani3_frame).w,obFrame(a0)
+0007F0A4                                    ; Same 16.16 integration as SpeedToPos, without one call per ring.
+0007F0A4 2028 0030                          move.l $30(a0),d0
+0007F0A8 D1A8 0010                          add.l d0,obX(a0)
+0007F0AC 3028 001A                          move.w obVelY(a0),d0
+0007F0B0 48C0                               ext.l d0
+0007F0B2 E180                               asl.l #8,d0
+0007F0B4 D1A8 0014                          add.l d0,obY(a0)
+0007F0B8 0668 0018 001A             		addi.w	#$18,obVelY(a0)
+0007F0BE 6B00                       		bmi.s	@chkdel
+0007F0C0 1038 FE0F                  		move.b	(v_vbla_byte).w,d0
+0007F0C4 D007                       		add.b	d7,d0
+0007F0C6 0200 0003                  		andi.b	#3,d0
+0007F0CA 6600                       		bne.s	@chkdel
+0007F0CC 4EB9 0001 955E                     jsr (RLoss_FloorDist).l
+0007F0D2 4A41                       		tst.w	d1
+0007F0D4 6A00                       		bpl.s	@chkdel
+0007F0D6 D368 0014                  		add.w	d1,obY(a0)
+0007F0DA 3028 001A                  		move.w	obVelY(a0),d0
+0007F0DE E440                       		asr.w	#2,d0
+0007F0E0 9168 001A                  		sub.w	d0,obVelY(a0)
+0007F0E4 4468 001A                  		neg.w	obVelY(a0)
+0007F0E8                            
+0007F0E8                            	@chkdel:
+0007F0E8 4A38 FEC6                  		tst.b	(v_ani3_time).w
+0007F0EC 6600                       		bne.s @aliveTime
+0007F0EE 4EF9 0001 93DA                     jmp (RLoss_Delete).l
+0007F0F4                            @aliveTime:
+0007F0F4 3038 F72E                  		move.w	(v_limitbtm2).w,d0
+0007F0F8 0640 00E0                  		addi.w	#$E0,d0
+0007F0FC B068 0014                  		cmp.w	obY(a0),d0	; has object moved below level boundary?
+0007F100 6400                       		bcc.s @aliveBounds
+0007F102 4EF9 0001 93DA                     jmp (RLoss_Delete).l
+0007F108                            @aliveBounds:	; if yes, branch
+0007F108 4EF9 0000 1402             		jmp	(Mars_QueueLostRing).l
+0007F10E                            ; ===========================================================================
+0007F10E                            
+0007F10E                            
+0007F10E                            RLoss_LaunchVelocities:
+0007F10E FF3C FC14                   dc.w $FF3C,$FC14
+0007F112 00C4 FC14                   dc.w $00C4,$FC14
+0007F116 FDC8 FCB0                   dc.w $FDC8,$FCB0
+0007F11A 0238 FCB0                   dc.w $0238,$FCB0
+0007F11E FCB0 FDC8                   dc.w $FCB0,$FDC8
+0007F122 0350 FDC8                   dc.w $0350,$FDC8
+0007F126 FC14 FF3C                   dc.w $FC14,$FF3C
+0007F12A 03EC FF3C                   dc.w $03EC,$FF3C
+0007F12E FC14 00C4                   dc.w $FC14,$00C4
+0007F132 03EC 00C4                   dc.w $03EC,$00C4
+0007F136 FCB0 0238                   dc.w $FCB0,$0238
+0007F13A 0350 0238                   dc.w $0350,$0238
+0007F13E FDC8 0350                   dc.w $FDC8,$0350
+0007F142 0238 0350                   dc.w $0238,$0350
+0007F146 FF3C 03EC                   dc.w $FF3C,$03EC
+0007F14A 00C4 03EC                   dc.w $00C4,$03EC
+0007F14E FF9E FE0A                   dc.w $FF9E,$FE0A
+0007F152 0062 FE0A                   dc.w $0062,$FE0A
+0007F156 FEE4 FE58                   dc.w $FEE4,$FE58
+0007F15A 011C FE58                   dc.w $011C,$FE58
+0007F15E FE58 FEE4                   dc.w $FE58,$FEE4
+0007F162 01A8 FEE4                   dc.w $01A8,$FEE4
+0007F166 FE0A FF9E                   dc.w $FE0A,$FF9E
+0007F16A 01F6 FF9E                   dc.w $01F6,$FF9E
+0007F16E FE0A 0062                   dc.w $FE0A,$0062
+0007F172 01F6 0062                   dc.w $01F6,$0062
+0007F176 FE58 011C                   dc.w $FE58,$011C
+0007F17A 01A8 011C                   dc.w $01A8,$011C
+0007F17E FEE4 01A8                   dc.w $FEE4,$01A8
+0007F182 011C 01A8                   dc.w $011C,$01A8
+0007F186 FF9E 01F6                   dc.w $FF9E,$01F6
+0007F18A 0062 01F6                   dc.w $0062,$01F6
+0007F18E FFCF FF05                   dc.w $FFCF,$FF05
+0007F192 0031 FF05                   dc.w $0031,$FF05
+0007F196 FF72 FF2C                   dc.w $FF72,$FF2C
+0007F19A 008E FF2C                   dc.w $008E,$FF2C
+0007F19E FF2C FF72                   dc.w $FF2C,$FF72
+0007F1A2 00D4 FF72                   dc.w $00D4,$FF72
+0007F1A6 FF05 FFCF                   dc.w $FF05,$FFCF
+0007F1AA 00FB FFCF                   dc.w $00FB,$FFCF
+0007F1AE FF05 0031                   dc.w $FF05,$0031
+0007F1B2 00FB 0031                   dc.w $00FB,$0031
+0007F1B6 FF2C 008E                   dc.w $FF2C,$008E
+0007F1BA 00D4 008E                   dc.w $00D4,$008E
+0007F1BE FF72 00D4                   dc.w $FF72,$00D4
+0007F1C2 008E 00D4                   dc.w $008E,$00D4
+0007F1C6 FFCF 00FB                   dc.w $FFCF,$00FB
+0007F1CA 0031 00FB                   dc.w $0031,$00FB
+0007F1CE FF3C FC14                   dc.w $FF3C,$FC14
+0007F1D2 00C4 FC14                   dc.w $00C4,$FC14
+0007F1D6 FDC8 FCB0                   dc.w $FDC8,$FCB0
+0007F1DA 0238 FCB0                   dc.w $0238,$FCB0
+0007F1DE FCB0 FDC8                   dc.w $FCB0,$FDC8
+0007F1E2 0350 FDC8                   dc.w $0350,$FDC8
+0007F1E6 FC14 FF3C                   dc.w $FC14,$FF3C
+0007F1EA 03EC FF3C                   dc.w $03EC,$FF3C
+0007F1EE FC14 00C4                   dc.w $FC14,$00C4
+0007F1F2 03EC 00C4                   dc.w $03EC,$00C4
+0007F1F6 FCB0 0238                   dc.w $FCB0,$0238
+0007F1FA 0350 0238                   dc.w $0350,$0238
+0007F1FE FDC8 0350                   dc.w $FDC8,$0350
+0007F202 0238 0350                   dc.w $0238,$0350
+0007F206 FF3C 03EC                   dc.w $FF3C,$03EC
+0007F20A 00C4 03EC                   dc.w $00C4,$03EC
+0007F20E FF9E FE0A                   dc.w $FF9E,$FE0A
+0007F212 0062 FE0A                   dc.w $0062,$FE0A
+0007F216 FEE4 FE58                   dc.w $FEE4,$FE58
+0007F21A 011C FE58                   dc.w $011C,$FE58
+0007F21E FE58 FEE4                   dc.w $FE58,$FEE4
+0007F222 01A8 FEE4                   dc.w $01A8,$FEE4
+0007F226 FE0A FF9E                   dc.w $FE0A,$FF9E
+0007F22A 01F6 FF9E                   dc.w $01F6,$FF9E
+0007F22E FE0A 0062                   dc.w $FE0A,$0062
+0007F232 01F6 0062                   dc.w $01F6,$0062
+0007F236 FE58 011C                   dc.w $FE58,$011C
+0007F23A 01A8 011C                   dc.w $01A8,$011C
+0007F23E FEE4 01A8                   dc.w $FEE4,$01A8
+0007F242 011C 01A8                   dc.w $011C,$01A8
+0007F246 FF9E 01F6                   dc.w $FF9E,$01F6
+0007F24A 0062 01F6                   dc.w $0062,$01F6
+0007F24E FFCF FF05                   dc.w $FFCF,$FF05
+0007F252 0031 FF05                   dc.w $0031,$FF05
+0007F256 FF72 FF2C                   dc.w $FF72,$FF2C
+0007F25A 008E FF2C                   dc.w $008E,$FF2C
+0007F25E FF2C FF72                   dc.w $FF2C,$FF72
+0007F262 00D4 FF72                   dc.w $00D4,$FF72
+0007F266 FF05 FFCF                   dc.w $FF05,$FFCF
+0007F26A 00FB FFCF                   dc.w $00FB,$FFCF
+0007F26E FF05 0031                   dc.w $FF05,$0031
+0007F272 00FB 0031                   dc.w $00FB,$0031
+0007F276 FF2C 008E                   dc.w $FF2C,$008E
+0007F27A 00D4 008E                   dc.w $00D4,$008E
+0007F27E FF72 00D4                   dc.w $FF72,$00D4
+0007F282 008E 00D4                   dc.w $008E,$00D4
+0007F286 FFCF 00FB                   dc.w $FFCF,$00FB
+0007F28A 0031 00FB                   dc.w $0031,$00FB
+0007F28E                            RLoss_LaunchXVelocities:
+0007F28E FFFF 3C00                   dc.l $FFFF3C00
+0007F292 0000 C400                   dc.l $0000C400
+0007F296 FFFD C800                   dc.l $FFFDC800
+0007F29A 0002 3800                   dc.l $00023800
+0007F29E FFFC B000                   dc.l $FFFCB000
+0007F2A2 0003 5000                   dc.l $00035000
+0007F2A6 FFFC 1400                   dc.l $FFFC1400
+0007F2AA 0003 EC00                   dc.l $0003EC00
+0007F2AE FFFC 1400                   dc.l $FFFC1400
+0007F2B2 0003 EC00                   dc.l $0003EC00
+0007F2B6 FFFC B000                   dc.l $FFFCB000
+0007F2BA 0003 5000                   dc.l $00035000
+0007F2BE FFFD C800                   dc.l $FFFDC800
+0007F2C2 0002 3800                   dc.l $00023800
+0007F2C6 FFFF 3C00                   dc.l $FFFF3C00
+0007F2CA 0000 C400                   dc.l $0000C400
+0007F2CE FFFF 9E00                   dc.l $FFFF9E00
+0007F2D2 0000 6200                   dc.l $00006200
+0007F2D6 FFFE E400                   dc.l $FFFEE400
+0007F2DA 0001 1C00                   dc.l $00011C00
+0007F2DE FFFE 5800                   dc.l $FFFE5800
+0007F2E2 0001 A800                   dc.l $0001A800
+0007F2E6 FFFE 0A00                   dc.l $FFFE0A00
+0007F2EA 0001 F600                   dc.l $0001F600
+0007F2EE FFFE 0A00                   dc.l $FFFE0A00
+0007F2F2 0001 F600                   dc.l $0001F600
+0007F2F6 FFFE 5800                   dc.l $FFFE5800
+0007F2FA 0001 A800                   dc.l $0001A800
+0007F2FE FFFE E400                   dc.l $FFFEE400
+0007F302 0001 1C00                   dc.l $00011C00
+0007F306 FFFF 9E00                   dc.l $FFFF9E00
+0007F30A 0000 6200                   dc.l $00006200
+0007F30E FFFF CF00                   dc.l $FFFFCF00
+0007F312 0000 3100                   dc.l $00003100
+0007F316 FFFF 7200                   dc.l $FFFF7200
+0007F31A 0000 8E00                   dc.l $00008E00
+0007F31E FFFF 2C00                   dc.l $FFFF2C00
+0007F322 0000 D400                   dc.l $0000D400
+0007F326 FFFF 0500                   dc.l $FFFF0500
+0007F32A 0000 FB00                   dc.l $0000FB00
+0007F32E FFFF 0500                   dc.l $FFFF0500
+0007F332 0000 FB00                   dc.l $0000FB00
+0007F336 FFFF 2C00                   dc.l $FFFF2C00
+0007F33A 0000 D400                   dc.l $0000D400
+0007F33E FFFF 7200                   dc.l $FFFF7200
+0007F342 0000 8E00                   dc.l $00008E00
+0007F346 FFFF CF00                   dc.l $FFFFCF00
+0007F34A 0000 3100                   dc.l $00003100
+0007F34E FFFF 3C00                   dc.l $FFFF3C00
+0007F352 0000 C400                   dc.l $0000C400
+0007F356 FFFD C800                   dc.l $FFFDC800
+0007F35A 0002 3800                   dc.l $00023800
+0007F35E FFFC B000                   dc.l $FFFCB000
+0007F362 0003 5000                   dc.l $00035000
+0007F366 FFFC 1400                   dc.l $FFFC1400
+0007F36A 0003 EC00                   dc.l $0003EC00
+0007F36E FFFC 1400                   dc.l $FFFC1400
+0007F372 0003 EC00                   dc.l $0003EC00
+0007F376 FFFC B000                   dc.l $FFFCB000
+0007F37A 0003 5000                   dc.l $00035000
+0007F37E FFFD C800                   dc.l $FFFDC800
+0007F382 0002 3800                   dc.l $00023800
+0007F386 FFFF 3C00                   dc.l $FFFF3C00
+0007F38A 0000 C400                   dc.l $0000C400
+0007F38E FFFF 9E00                   dc.l $FFFF9E00
+0007F392 0000 6200                   dc.l $00006200
+0007F396 FFFE E400                   dc.l $FFFEE400
+0007F39A 0001 1C00                   dc.l $00011C00
+0007F39E FFFE 5800                   dc.l $FFFE5800
+0007F3A2 0001 A800                   dc.l $0001A800
+0007F3A6 FFFE 0A00                   dc.l $FFFE0A00
+0007F3AA 0001 F600                   dc.l $0001F600
+0007F3AE FFFE 0A00                   dc.l $FFFE0A00
+0007F3B2 0001 F600                   dc.l $0001F600
+0007F3B6 FFFE 5800                   dc.l $FFFE5800
+0007F3BA 0001 A800                   dc.l $0001A800
+0007F3BE FFFE E400                   dc.l $FFFEE400
+0007F3C2 0001 1C00                   dc.l $00011C00
+0007F3C6 FFFF 9E00                   dc.l $FFFF9E00
+0007F3CA 0000 6200                   dc.l $00006200
+0007F3CE FFFF CF00                   dc.l $FFFFCF00
+0007F3D2 0000 3100                   dc.l $00003100
+0007F3D6 FFFF 7200                   dc.l $FFFF7200
+0007F3DA 0000 8E00                   dc.l $00008E00
+0007F3DE FFFF 2C00                   dc.l $FFFF2C00
+0007F3E2 0000 D400                   dc.l $0000D400
+0007F3E6 FFFF 0500                   dc.l $FFFF0500
+0007F3EA 0000 FB00                   dc.l $0000FB00
+0007F3EE FFFF 0500                   dc.l $FFFF0500
+0007F3F2 0000 FB00                   dc.l $0000FB00
+0007F3F6 FFFF 2C00                   dc.l $FFFF2C00
+0007F3FA 0000 D400                   dc.l $0000D400
+0007F3FE FFFF 7200                   dc.l $FFFF7200
+0007F402 0000 8E00                   dc.l $00008E00
+0007F406 FFFF CF00                   dc.l $FFFFCF00
+0007F40A 0000 3100                   dc.l $00003100

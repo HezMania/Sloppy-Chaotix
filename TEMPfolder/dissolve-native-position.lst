@@ -1,0 +1,223 @@
+00000000                       org $06004050
+06004050                      NP_Test:
+06004050 2FE6                  mov.l r14,@-r15
+06004052 4F22                  sts.l pr,@-r15
+06004054 7E07                  add #7,r14
+06004056 D100                  mov.l #$0603E700,r1
+06004058 8513                  mov.w @(6,r1),r0
+0600405A 600D                  extu.w r0,r0
+0600405C 4019                  shlr8 r0
+0600405E 4001                  shlr r0
+06004060 6203                  mov r0,r2
+06004062 D400                  mov.l #$0603E200,r4
+06004064 B000                  bsr BD_Position
+06004066 0009                  nop
+06004068 D100                  mov.l #$0603E608,r1
+0600406A 2102                  mov.l r0,@r1
+0600406C 1131                  mov.l r3,@(4,r1)
+0600406E 4F26                  lds.l @r15+,pr
+06004070 000B                  rts
+06004072 6EF6                  mov.l @r15+,r14
+06004074 0000 0000 0000    +   lits
+06004080                       include "32x/boss-dissolve-kernel.asm"
+06004080                      ; Exact original sprite-mode5 pixel debris helpers.
+06004080                      ; Header: pool0, RNG4, count8, Q14-sine pointer12, B-table pointer16,
+06004080                      ;         seed-shuffle pointer20. Pool has2048 exact8-byte records:
+06004080                      ; X/Y signedwords0/2, nativepaletteindex4, angle5,
+06004080                      ; word6=(age<<9)|((life-32)<<3)|A. B=trunc(-64*A/life).
+06004080                      ; Dense STABLE compaction retains original particle draw/birth order.
+06004080                      ; All data stays in SDRAM. Owner-only spawn/update; both CPUs can draw the
+06004080                      ; same compacted records, using storedAge-1 after the owner ages them.
+06004080                      
+06004080                      ; R1=header,R0=seed. ClobbersR0/R2..R9; preservesR1 andPR.
+06004080                      BD_Init:
+06004080 6913                         mov r1,r9
+06004082 5891                         mov.l @(4,r9),r8
+06004084 6703                         mov r0,r7
+06004086 E000                         mov #0,r0
+06004088 1902                         mov.l r0,@(8,r9)
+0600408A E07C                         mov #124,r0
+0600408C 2802                         mov.l r0,@r8
+0600408E 7804                         add #4,r8
+06004090 5595                         mov.l @(20,r9),r5
+06004092 E101                         mov #1,r1
+06004094 E237                         mov #55,r2
+06004096                      BD_Seed:
+06004096 6054                         mov.b @r5+,r0
+06004098 600C                         extu.b r0,r0
+0600409A 4008                         shll2 r0
+0600409C 217A                         xor r7,r1
+0600409E 271A                         xor r1,r7
+060040A0 217A                         xor r7,r1
+060040A2 3178                         sub r7,r1
+060040A4 0816                         mov.l r1,@(r0,r8)
+060040A6 4210                         dt r2
+060040A8 8BF5                         bf BD_Seed
+060040AA E203                         mov #3,r2
+060040AC                      BD_Warmup:
+060040AC 5891                         mov.l @(4,r9),r8
+060040AE 7804                         add #4,r8
+060040B0 E07C                         mov #124,r0
+060040B2 E118                         mov #24,r1
+060040B4                      BD_WarmFar:
+060040B4 6382                         mov.l @r8,r3
+060040B6 048E                         mov.l @(r0,r8),r4
+060040B8 3348                         sub r4,r3
+060040BA 2832                         mov.l r3,@r8
+060040BC 4110                         dt r1
+060040BE 8FF9                         bf/s BD_WarmFar
+060040C0 7804                         add #4,r8
+060040C2 E0A0                         mov #-96,r0
+060040C4 E11F                         mov #31,r1
+060040C6                      BD_WarmNear:
+060040C6 6382                         mov.l @r8,r3
+060040C8 048E                         mov.l @(r0,r8),r4
+060040CA 3348                         sub r4,r3
+060040CC 2832                         mov.l r3,@r8
+060040CE 4110                         dt r1
+060040D0 8FF9                         bf/s BD_WarmNear
+060040D2 7804                         add #4,r8
+060040D4 4210                         dt r2
+060040D6 8BE9                         bf BD_Warmup
+060040D8 000B                         rts
+060040DA 6193                         mov r9,r1
+060040DC                              lits
+060040DC                      
+060040DC                      ; Original lagged subtractive RNG ($3304). R1=224-byte state; R0=result.
+060040DC                      ; Preserves all other registers. Array words occupy offsets4..220.
+060040DC                      BD_Random:
+060040DC 2F26                         mov.l r2,@-r15
+060040DE 2F36                         mov.l r3,@-r15
+060040E0 6012                         mov.l @r1,r0
+060040E2 70FC                         add #-4,r0
+060040E4 4015                         cmp/pl r0
+060040E6 8900                         bt BD_RandomIndex
+060040E8 D000                         mov #220,r0
+060040EA                      BD_RandomIndex:
+060040EA 2102                         mov.l r0,@r1
+060040EC 031E                         mov.l @(r0,r1),r3
+060040EE 70A0                         add #-96,r0
+060040F0 4015                         cmp/pl r0
+060040F2 8900                         bt BD_RandomLag
+060040F4 D200                         mov #220,r2
+060040F6 302C                         add r2,r0
+060040F8                      BD_RandomLag:
+060040F8 021E                         mov.l @(r0,r1),r2
+060040FA 3328                         sub r2,r3
+060040FC 0136                         mov.l r3,@(r0,r1)
+060040FE 6033                         mov r3,r0
+06004100 63F6                         mov.l @r15+,r3
+06004102 000B                         rts
+06004104 62F6                         mov.l @r15+,r2
+06004108 0000 0000 0000               lits
+0600410C                      
+0600410C                      ; R1=header,R2=nonzero palette index,R3/R4=screen X/Y.
+0600410C                      ; R0=1 emitted,0 transparent/full. PreservesR1..R4/PR; clobbersR5..R9.
+0600410C                      BD_SpawnPixel:
+0600410C 2228                         tst r2,r2
+0600410E 8900                         bt BD_SpawnFull
+06004110 5012                         mov.l @(8,r1),r0
+06004112 9500                         mov.w #2048,r5
+06004114 3052                         cmp/hs r5,r0
+06004116 8900                         bt BD_SpawnFull
+06004118 4F22                         sts.l pr,@-r15
+0600411A 2F16                         mov.l r1,@-r15
+0600411C 6813                         mov r1,r8
+0600411E 6512                         mov.l @r1,r5
+06004120 6903                         mov r0,r9
+06004122 4008                         shll2 r0
+06004124 4000                         shll r0
+06004126 350C                         add r0,r5
+06004128 6033                         mov r3,r0
+0600412A 2501                         mov.w r0,@r5
+0600412C 6043                         mov r4,r0
+0600412E 8151                         mov.w r0,@(2,r5)
+06004130 6023                         mov r2,r0
+06004132 8054                         mov.b r0,@(4,r5)
+06004134 5111                         mov.l @(4,r1),r1
+06004136 BFD1                         bsr BD_Random
+06004138 0009                         nop
+0600413A 6603                         mov r0,r6
+0600413C C93F                         and #63,r0
+0600413E 4008                         shll2 r0
+06004140 4000                         shll r0
+06004142 6703                         mov r0,r7
+06004144 6063                         mov r6,r0
+06004146 4019                         shlr8 r0
+06004148 C907                         and #7,r0
+0600414A 207B                         or r7,r0
+0600414C 8153                         mov.w r0,@(6,r5)
+0600414E 6063                         mov r6,r0
+06004150 4029                         shlr16 r0
+06004152 8055                         mov.b r0,@(5,r5)
+06004154 7901                         add #1,r9
+06004156 1892                         mov.l r9,@(8,r8)
+06004158 61F6                         mov.l @r15+,r1
+0600415A 4F26                         lds.l @r15+,pr
+0600415C 000B                         rts
+0600415E E001                         mov #1,r0
+06004160                      BD_SpawnFull:
+06004160 000B                         rts
+06004162 E000                         mov #0,r0
+06004164 0000                         lits
+06004166                      
+06004166                      ; R1=record,R2=age,R4=header. R0=X,R3=Y.
+06004166                      ; PreservesR1/R2/R4/R10..R14; clobbersR5..R9/MACL.
+06004166                      ; Analytic original trajectory: D=A*t+((B*t*t)>>8),
+06004166                      ; X=x0+(D*sinQ14>>16), Y=y0+((D*cosQ14+(t*t<<9))>>16).
+06004166                      BD_Position:
+06004166 8513                         mov.w @(6,r1),r0
+06004168 600D                         extu.w r0,r0
+0600416A 6503                         mov r0,r5
+0600416C C907                         and #7,r0
+0600416E 6603                         mov r0,r6
+06004170 6053                         mov r5,r0
+06004172 4009                         shlr2 r0
+06004174 4001                         shlr r0
+06004176 C93F                         and #63,r0
+06004178 6763                         mov r6,r7
+0600417A 4708                         shll2 r7
+0600417C 4708                         shll2 r7
+0600417E 4708                         shll2 r7
+06004180 370C                         add r0,r7
+06004182 5844                         mov.l @(16,r4),r8
+06004184 6073                         mov r7,r0
+06004186 078C                         mov.b @(r0,r8),r7
+06004188 222E                         mulu.w r2,r2
+0600418A 081A                         sts macl,r8
+0600418C 287F                         muls.w r7,r8
+0600418E 091A                         sts macl,r9
+06004190 4919                         shlr8 r9
+06004192 699F                         exts.w r9,r9
+06004194 226F                         muls.w r6,r2
+06004196 061A                         sts macl,r6
+06004198 369C                         add r9,r6
+0600419A 8415                         mov.b @(5,r1),r0
+0600419C 600C                         extu.b r0,r0
+0600419E 4000                         shll r0
+060041A0 5543                         mov.l @(12,r4),r5
+060041A2 075D                         mov.w @(r0,r5),r7
+060041A4 707F                         add #127,r0
+060041A6 7001                         add #1,r0
+060041A8 9900                         mov.w #511,r9
+060041AA 2099                         and r9,r0
+060041AC 095D                         mov.w @(r0,r5),r9
+060041AE 276F                         muls.w r6,r7
+060041B0 001A                         sts macl,r0
+060041B2 4029                         shlr16 r0
+060041B4 600F                         exts.w r0,r0
+060041B6 6511                         mov.w @r1,r5
+060041B8 305C                         add r5,r0
+060041BA 296F                         muls.w r6,r9
+060041BC 031A                         sts macl,r3
+060041BE 4818                         shll8 r8
+060041C0 4800                         shll r8
+060041C2 338C                         add r8,r3
+060041C4 4329                         shlr16 r3
+060041C6 633F                         exts.w r3,r3
+060041C8 6513                         mov r1,r5
+060041CA 7502                         add #2,r5
+060041CC 6551                         mov.w @r5,r5
+060041CE 000B                         rts
+060041D0 335C                         add r5,r3
+060041D2 0000                         lits

@@ -1,0 +1,2 @@
+from pathlib import Path
+s=Path('TEMPfolder/test-chaotix-comparison2.py').read_text();s=s.replace('for stage in range(1,6):','for stage in (1,):').replace('for time in range(4):','for time in (1,):').replace('range(240):','range(1800):').replace('c.buttons={7} if frame<180 else set()','c.buttons={7} if frame%180<90 else {6}').replace('normal_play_frames=240','normal_play_frames=1800').replace('chaotix-comparison2-','chaotix-comparison2-long-');Path('TEMPfolder/test-chaotix-comparison2-long.py').write_text(s)

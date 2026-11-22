@@ -1,0 +1,25 @@
+ org $95300
+ move.w sr,-(sp)
+ movem.l d0-d2/a1,-(sp)
+ move.w ($FFFF7C20).l,d0
+ eori.w #16,d0
+ lea ($FFFF7C00).l,a1
+ adda.w d0,a1
+ move.w ($FFFFFE04).w,(a1)
+ clr.l 2(a1)
+ clr.l 6(a1)
+ clr.l 10(a1)
+ move.w ($FFFFFE04).w,d1
+ cmp.w ($FFFF7FF0).l,d1
+ bne.s Publish
+ move.l ($FFFF7FF2).l,2(a1)
+ move.l ($FFFF7FF6).l,6(a1)
+ move.l ($FFFF7FFA).l,10(a1)
+Publish:
+ move.w d0,($FFFF7C20).l
+ movem.l (sp)+,d0-d2/a1
+ move.w (sp)+,ccr
+ tst.b ($FFFFA272).w
+ bne.s Active
+ jmp ($3A0A0A).l
+Active:jmp ($3A09F2).l

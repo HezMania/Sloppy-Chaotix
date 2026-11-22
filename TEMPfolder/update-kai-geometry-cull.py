@@ -1,0 +1,2 @@
+from pathlib import Path
+p=Path('tools/kai_field_geometry.py');s=p.read_text().replace('def project(angle,x,y,scale):','def project(angle,x,y,scale,cull=True):').replace('   if max(xx for xx,yy in v)<0 or min(xx for xx,yy in v)>319 or max(yy for xx,yy in v)<0 or min(yy for xx,yy in v)>223:continue','   if cull and (max(xx for xx,yy in v)<0 or min(xx for xx,yy in v)>319 or max(yy for xx,yy in v)<0 or min(yy for xx,yy in v)>223):continue');p.write_text(s)

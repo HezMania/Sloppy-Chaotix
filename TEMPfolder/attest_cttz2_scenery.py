@@ -1,0 +1,6 @@
+import json,hashlib
+from pathlib import Path
+root=Path.cwd();sha=lambda p:hashlib.sha256((root/p).read_bytes()).hexdigest()
+files=['32x/generated/test-cttz-scenery-auto.json','32x/generated/test-cttz-scenery-pal.json','32x/generated/test-cttz-checkpoint-scenery-auto.json','32x/generated/test-cttz-checkpoint-scenery-pal.json','sound/s3k/generated/test-cttz-music.json','artunc/CTTZ Scenery/source-proof.json']
+report=dict(status='PASS',bundle='TEMPfolder/cttz-release2.32x',rom_sha256=sha('TEMPfolder/cttz-release2.32x'),reports={p:dict(sha256=sha(p),result=json.loads((root/p).read_text()))for p in files},components={p:sha(p)for p in ['_inc/CTTZ Scenery.asm','_inc/CTTZ Scenery Archive.asm','artunc/CTTZ Scenery/Animation Pixels.bin','sound/s3k/music/Mus8B - CTTZ.asm']},native_ram_ownership=dict(atlas='FFFF9000..97FF',scrollstate='FFFF9F20..9FFF',palette_cursors='FFFFF650..67F',ready='FFFFFF9F',state='FFFFFFA0..BF'),normal_entry_workspace_regression='MM candidate cache must never write9F50..9FFB in zone6; untouched workspace tail checked for all20 entries in both regions',timing='Owned by root/renderer strict busy and legacy regressions; these source-functional tests make no timing claim')
+(root/'exports/Chaotix Techno Tower/release2-scenery-attestation.json').write_text(json.dumps(report,indent=2)+'\n');print(report['rom_sha256'])

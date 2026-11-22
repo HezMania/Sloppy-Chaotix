@@ -1,0 +1,2 @@
+from pathlib import Path
+p=Path('tools/test_world_objects.py');s=p.read_text().replace('transition_frame=None;was_stopped=False;banner_seen=False','transition_frame=None;was_stopped=False;banner_seen=False;captured_B_guard=False');s=s.replace('  if phase==7:\n   c.buttons.add(7)','  if phase==1 and not captured_B_guard:\n   c.buttons.add(0);captured_B_guard=True\n  if phase==7:\n   c.buttons.add(7)');s=s.replace('actual_physical_bumper_stop=True','actual_physical_bumper_stop=True,captured_B_does_not_enter_debug=captured_B_guard');p.write_text(s)

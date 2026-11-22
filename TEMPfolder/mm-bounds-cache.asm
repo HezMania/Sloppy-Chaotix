@@ -1,0 +1,9 @@
+ org $7F400
+ dc.b $48,$E7,$80,$40,$22,$48
+ move.w ($FFFF8002).w,d0
+ lsl.w #7,d0
+ move.w d0,($FFFFF77C).w
+ move.w ($FFFF8006).w,d0
+ lsl.w #7,d0
+ move.w d0,($FFFFF77E).w
+ jmp ($2A8D0).l

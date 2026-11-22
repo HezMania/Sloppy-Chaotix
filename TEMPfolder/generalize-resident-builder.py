@@ -1,0 +1,12 @@
+from pathlib import Path
+p=Path('tools/build_32x_ssz.py');s=p.read_text();s=s.replace('def compile_bank(source,palettes,models,names,scale_tables,spring_table,public_count):','def compile_bank(source,palettes,models,names,scale_tables,spring_table,public_count,prefix="ssz",symbol="SSZ",extra_source_colors=(),header_bytes=32):')
+s=s.replace("keys=sorted({signature(v) for b,f in referenced for v in bytes.fromhex(source['banks'][str(b)][f]['pixels']) if v});assert", "keys=sorted({signature(v) for b,f in referenced for v in bytes.fromhex(source['banks'][str(b)][f]['pixels']) if v}|{signature(v) for v in extra_source_colors});assert")
+s=s.replace('header_bytes=32;model_table=header_bytes;','model_table=header_bytes;')
+s=s.replace("used=len(bank);bank.extend(bytes(64576-len(bank)))","used=len(bank);struct.pack_into('>I',bank,28,used);bank.extend(bytes(64576-len(bank)))")
+s=s.replace("OUT/'ssz-object-bank.bin'","OUT/f'{prefix}-object-bank.bin'").replace("OUT/'ssz-bank-layout.asm'","OUT/f'{prefix}-bank-layout.asm'").replace("f'SSZPackedBytes: equ {(used+3)&~3}\\nSSZTailCacheBytes: equ {64576-((used+3)&~3)}\\n'","f'{symbol}PackedBytes: equ {(used+3)&~3}\\n{symbol}TailCacheBytes: equ {64576-((used+3)&~3)}\\n'")
+s=s.replace("f'SSZ_Frame_Count: equ {public_count}","f'{symbol}_Frame_Count: equ {public_count}")
+s=s.replace("OUT/'ssz-object-ids.asm'","OUT/f'{prefix}-object-ids.asm'")
+s=s.replace("native='SSZScaleModels:\\n'","native=f'{symbol}ScaleModels:\\n'").replace("native+=f'SSZScale_{name}","native+=f'{symbol}Scale_{name}").replace("native+='SSZSpringTypes: dc.b '","native+=f'{symbol}SpringTypes: dc.b '").replace("'\\n        even\\nSSZSpringModels: dc.b '","f'\\n        even\\n{symbol}SpringModels: dc.b '")
+s=s.replace("OUT/'ssz-model-selectors.asm'","OUT/f'{prefix}-model-selectors.asm'").replace("OUT/'ssz-render-source.json'","OUT/f'{prefix}-render-source.json'")
+s=s.replace("model_table=model_table)","model_table=model_table,source_color_map={str(v):colors.get(signature(v),0) for v in range(256)})")
+p.write_text(s)

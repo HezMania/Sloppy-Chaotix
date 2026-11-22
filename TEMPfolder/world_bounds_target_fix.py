@@ -1,0 +1,2 @@
+from pathlib import Path
+p=Path('_inc/World Objects.asm');s=p.read_text().replace(' move.w #112,(v_limitbtm2).w',' move.w #112,(v_limitbtm1).w\n move.w #112,(v_limitbtm2).w').replace(' clr.w (v_limitbtm2).w',' clr.w (v_limitbtm1).w\n clr.w (v_limitbtm2).w').replace(' move.w (World_CameraSavedBottom).w,(v_limitbtm2).w',' move.w (World_CameraSavedBottom).w,(v_limitbtm1).w\n move.w (World_CameraSavedBottom).w,(v_limitbtm2).w');p.write_text(s)

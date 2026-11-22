@@ -1,0 +1,562 @@
+Obj2_0174:
+	move.b	$28(a6),d0
+	bne.s	loc_89D452
+	move.b	#1,$28(a6)
+	move.l	#unk_89D60C,$10(a6)
+	move.b	#1,$10(a6)
+	move.w	#$1200,$20(a6)
+	move.w	#$8000,4(a6)
+	move.w	#$1010,$22(a6)
+	clr.w	$26(a6)
+	clr.w	$2A(a6)
+	clr.l	$2C(a6)
+	clr.l	$30(a6)
+	clr.l	$18(a6)
+	clr.l	$1C(a6)
+	move.w	#$78,$2C(a6)
+
+loc_89D452:
+	move.w	$2A(a6),d0
+	jsr	loc_89D45C(pc,d0.w)
+	rts
+; -------------------------------------------------------------------------
+
+loc_89D45C:
+	bra.w	loc_89D46C
+; -------------------------------------------------------------------------
+	bra.w	loc_89D4A4
+; -------------------------------------------------------------------------
+	bra.w	loc_89D560
+; -------------------------------------------------------------------------
+	bra.w	loc_89D5FA
+; -------------------------------------------------------------------------
+
+loc_89D46C:
+	movea.w	p1_object,a0
+	jsr	CheckObjCollision
+	bcc.s	loc_89D47E
+	move.w	#4,$2A(a6)
+
+loc_89D47E:
+	movea.w	p2_object,a0
+	jsr	CheckObjCollision
+	bcc.s	loc_89D490
+	move.w	#4,$2A(a6)
+
+loc_89D490:
+	cmpi.w	#4,$2A(a6)
+	bne.s	locret_89D4A2
+	move.b	#SFX_6e,d0
+	jsr	PlaySound
+
+locret_89D4A2:
+	rts
+; -------------------------------------------------------------------------
+
+loc_89D4A4:
+	movea.w	p1_object,a0
+	moveq	#0,d2
+	moveq	#0,d3
+	move.w	8(a6),d0
+	move.w	8(a0),d1
+	cmp.w	d0,d1
+	beq.s	loc_89D4C2
+	scc	d2
+	ext.w	d2
+	add.w	d2,d2
+	addq.w	#1,d2
+	add.w	d2,d2
+
+loc_89D4C2:
+	move.w	$C(a6),d0
+	move.w	$C(a0),d1
+	cmp.w	d0,d1
+	beq.s	loc_89D4D8
+	scc	d3
+	ext.w	d3
+	add.w	d3,d3
+	addq.w	#1,d3
+	add.w	d3,d3
+
+loc_89D4D8:
+	move.w	8(a0),d0
+	move.w	$C(a0),d1
+	add.w	d2,d0
+	add.w	d3,d1
+	jsr	sub_88FFA2
+	movea.w	p2_object,a0
+	moveq	#0,d2
+	moveq	#0,d3
+	move.w	8(a6),d0
+	move.w	8(a0),d1
+	cmp.w	d0,d1
+	beq.s	loc_89D508
+	scc	d2
+	ext.w	d2
+	add.w	d2,d2
+	addq.w	#1,d2
+	add.w	d2,d2
+
+loc_89D508:
+	move.w	$C(a6),d0
+	move.w	$C(a0),d1
+	cmp.w	d0,d1
+	beq.s	loc_89D51E
+	scc	d3
+	ext.w	d3
+	add.w	d3,d3
+	addq.w	#1,d3
+	add.w	d3,d3
+
+loc_89D51E:
+	move.w	8(a0),d0
+	move.w	$C(a0),d1
+	add.w	d2,d0
+	add.w	d3,d1
+	jsr	sub_88FFA2
+	subq.w	#1,$2C(a6)
+	bne.s	locret_89D55E
+	move.w	#8,$2A(a6)
+	movea.w	p1_object,a0
+	moveq	#1,d0
+	jsr	sub_8900B8
+	movea.w	p2_object,a0
+	moveq	#1,d0
+	jsr	sub_8900B8
+	move.b	#SFX_SS_FAIL,d0
+	jsr	PlaySound
+
+locret_89D55E:
+	rts
+; -------------------------------------------------------------------------
+
+loc_89D560:
+	move.l	$18(a6),d0
+	move.l	$1C(a6),d1
+	add.l	8(a6),d0
+	add.l	$C(a6),d1
+	move.l	d0,8(a6)
+	move.l	d1,$C(a6)
+	movea.w	p1_object,a0
+	move.w	8(a6),d0
+	move.w	$C(a6),d1
+	jsr	sub_88FFA2
+	movea.w	p2_object,a0
+	move.w	8(a6),d0
+	move.w	$C(a6),d1
+	jsr	sub_88FFA2
+	moveq	#0,d0
+	move.b	$29(a6),d0
+	add.w	d0,d0
+	add.w	d0,d0
+	movea.l	off_89D5D6(pc,d0.w),a0
+	jsr	sub_89BB62
+	cmpi.b	#$FF,d7
+	bne.s	locret_89D5D4
+	move.w	#$C,$2A(a6)
+	movea.w	p1_object,a0
+	moveq	#0,d0
+	jsr	sub_8900B8
+	movea.w	p2_object,a0
+	moveq	#0,d0
+	jsr	sub_8900B8
+
+locret_89D5D4:
+	rts
+; -------------------------------------------------------------------------
+off_89D5D6:
+	dc.l	unk_89D610
+	dc.l	unk_89D638
+	dc.l	unk_89D660
+	dc.l	unk_89D688
+	dc.l	unk_89D6B0
+	dc.l	unk_89D6D8
+	dc.l	unk_89D700
+	dc.l	unk_89D728
+	dc.l	unk_89D750
+; -------------------------------------------------------------------------
+
+loc_89D5FA:
+	move.b	#SFX_6a,d0
+	jsr	PlaySound
+	jsr	DespawnObject
+	rts
+; -------------------------------------------------------------------------
+unk_89D60C:
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	$80
+unk_89D610:
+	dc.b	0
+	dc.b	$59
+	dc.b	0
+	dc.b	8
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	$16
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	8
+	dc.b	0
+	dc.b	0
+	dc.b	$80
+	dc.b	3
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	1
+	dc.b	$4A
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	2
+	dc.b	0
+	dc.b	0
+unk_89D638:
+	dc.b	0
+	dc.b	$79
+	dc.b	0
+	dc.b	8
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	$15
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	8
+	dc.b	0
+	dc.b	0
+	dc.b	$80
+	dc.b	3
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	1
+	dc.b	$4A
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	2
+	dc.b	0
+	dc.b	0
+unk_89D660:
+	dc.b	0
+	dc.b	$88
+	dc.b	0
+	dc.b	8
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	$16
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	8
+	dc.b	0
+	dc.b	0
+	dc.b	$80
+	dc.b	3
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	1
+	dc.b	$4A
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	2
+	dc.b	0
+	dc.b	0
+unk_89D688:
+	dc.b	0
+	dc.b	$68
+	dc.b	0
+	dc.b	8
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	$16
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	8
+	dc.b	0
+	dc.b	0
+	dc.b	$80
+	dc.b	3
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	1
+	dc.b	$4A
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	2
+	dc.b	0
+	dc.b	0
+unk_89D6B0:
+	dc.b	0
+	dc.b	$58
+	dc.b	0
+	dc.b	8
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	$16
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	8
+	dc.b	0
+	dc.b	0
+	dc.b	$80
+	dc.b	3
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	1
+	dc.b	$4A
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	2
+	dc.b	0
+	dc.b	0
+unk_89D6D8:
+	dc.b	0
+	dc.b	$8A
+	dc.b	0
+	dc.b	8
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	$16
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	8
+	dc.b	0
+	dc.b	0
+	dc.b	$80
+	dc.b	3
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	1
+	dc.b	$4A
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	2
+	dc.b	0
+	dc.b	0
+unk_89D700:
+	dc.b	0
+	dc.b	$AA
+	dc.b	0
+	dc.b	8
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	$16
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	8
+	dc.b	0
+	dc.b	0
+	dc.b	$80
+	dc.b	3
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	1
+	dc.b	$4A
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	2
+	dc.b	0
+	dc.b	0
+unk_89D728:
+	dc.b	0
+	dc.b	$4A
+	dc.b	0
+	dc.b	8
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	$14
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	8
+	dc.b	0
+	dc.b	0
+	dc.b	$80
+	dc.b	3
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	1
+	dc.b	$4A
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	2
+	dc.b	0
+	dc.b	0
+unk_89D750:
+	dc.b	0
+	dc.b	$5A
+	dc.b	0
+	dc.b	8
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	$14
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	8
+	dc.b	0
+	dc.b	0
+	dc.b	$80
+	dc.b	3
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	$FF
+	dc.b	1
+	dc.b	$4A
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	0
+	dc.b	2
+	dc.b	0
+	dc.b	0
+
+; =============== S U B R O U T I N E =======================================
+
+

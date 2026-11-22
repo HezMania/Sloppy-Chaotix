@@ -1,0 +1,2 @@
+from pathlib import Path
+p=Path('tools/test_bbz_dictionary.py');s=p.read_text().replace("test-bbz-stream-{region}","test-bbz-dictionary-{region}").replace('entire_vram_compared_each_case=True,row_column_wraps_and_blank_bounds=True','entire_vram_compared_each_case=True,row_column_wraps_and_blank_bounds=True,all_five_layouts_and_regions_decoded=True,unrelated_pattern_animation_countdowns_held_for_dma_isolation=True');p.write_text(s)

@@ -1,0 +1,2 @@
+from pathlib import Path
+p=Path('_inc/World Objects.asm');s=p.read_text().replace('World_AdvanceIndex:\n move.w (World_RouletteIndex).w,d0','World_AdvanceIndex:\n bsr.w World_AllFinished\n beq.w @done\n move.w (World_RouletteIndex).w,d0',1).replace(' bset d0,(World_RoulettePaletteMask).w\n moveq #4,d3\n@try:', ' bset d0,(World_RoulettePaletteMask).w\n@try:',1).replace(' dbf d3,@try\n@selected:bclr d0,(World_RoulettePaletteMask).w',' bra.w @try\n@selected:bclr d0,(World_RoulettePaletteMask).w',1);p.write_text(s)

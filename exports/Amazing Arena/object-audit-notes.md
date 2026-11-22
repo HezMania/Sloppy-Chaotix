@@ -1,0 +1,11 @@
+Amazing Arena contains26 placed source IDs across20 stage/time variants:13 new mechanics and3 shared source IDs with AA-specific geometry/art. All3436 original placements are converted. Rings, monitors, springs, spikes, checkpoints and signposts reuse the existing equivalent gameplay handlers.
+
+Mandatory power comes from source controller000C and its directional button. Native power is v_aa_effects+12 bit0. Optional controller004 changes the odd/even time phase only after power is restored. Both completion rectangles and the signpost require power; unpowered exits remain available for backtracking. Source mesh identifiers5/6/7 are polygon identities, with4/5/4 vertices. They are not a five-minute countdown. The normal ten-minute stage limit remains.
+
+Source008 is non-solid priority/occlusion art:128x64 in AA,128x128 in SSZ. Source140 subtype1 and178 subtype0 use the original AA art. Source raw sprite bank/frame fields differ from compound sprites; rendering tests must independently follow each source drawing routine.
+
+The24 out/back elevator paths and9 capture-pod paths preserve exact source durations and16.16 positions. One actor can activate the catapult/elevator, and paired passengers remain captured through movement and release. The catapult calls the source mode1 contact test once per actor: a32x8 rectangle resolves vertically without side pushing or crushing, and the same result controls compression. Its parent and shaft are decorative. Child allocation retries preserve the mechanics during temporary slot exhaustion. Optional palette-wheel activation persists with the original placement.
+
+Source shrink/grow durations are both0x4B0 (1200 gameplay updates). Repeated same-polarity rewards extend duration. Opposite rewards cancel to normal size. The existing Sonic1 monitor ownership convention applies the reward to the primary actor. Shrink changes physical sensor radii together with32X rendering and preserves grounded feet.
+
+Live test coverage includes the four bridge fragments, nine assembly poses, solo catapult launch strengths, directional power/gate buttons, all gate scales, four enemies and their articulated tip, paired elevator/capture-pod journeys, shrink expiry, unpowered signpost camera behavior, checkpoint backtracking/retry, and original placements at Y4096.

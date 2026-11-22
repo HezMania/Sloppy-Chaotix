@@ -1,0 +1,2 @@
+from pathlib import Path
+p=Path('tools/test_world_original_pop_cpu.py');s=p.read_text();s=s.replace("free=0x7f000;assert set(image[free:free+512])=={255}","free=0x7f000\n listing=(REF/'out/chaotix.lst').read_text()\n def addr(label):return int(re.search(r'^([0-9A-F]{8})[^\\n]*\\b'+re.escape(label)+':',listing,re.M)[1],16)");s=s.replace("asm=''' org $8FF000", "asm=f''' org $8FF000");s=s.replace(' jsr ($8A831E).l'," jsr (${addr('sub_8A831E'):X}).l");s=s.replace('0x8A6BD4-0x880000',"addr('Obj2_0274')-0x880000");p.write_text(s)

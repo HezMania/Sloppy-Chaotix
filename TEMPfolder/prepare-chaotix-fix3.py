@@ -1,0 +1,2 @@
+from pathlib import Path
+p=Path('F:/SonLVL/Dissasemblies/chaotix-modified/src/main.asm');s=p.read_text();old='\tjsr\tReadControllers\n\tbra.w\tComparison_EnterSelect';assert old in s;s=s.replace(old,'\tjsr\tReadControllers\n\tbra.w\tloc_883CCE ; original title-to-menu display cleanup',1);old='loc_883D32:\n\tmove.w\tbyte_FFE004,d0';assert old in s;s=s.replace(old,'loc_883D32:\n\tbra.w\tComparison_EnterSelect ; original cleanup is complete',1);Path('TEMPfolder/chaotix-compare3-main.asm').write_text(s)

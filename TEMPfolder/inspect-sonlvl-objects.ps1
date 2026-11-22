@@ -1,0 +1,2 @@
+Add-Type -Path 'F:\SonLVL\SonLVLAPI.dll'
+foreach($n in @('S1.ObjectEntry','S1.Object','ObjectEntry','ObjectLayoutFormat')){$t=[SonicRetro.SonLVL.API.LevelData].Assembly.GetType('SonicRetro.SonLVL.API.'+$n);if(!$t){continue};Write-Output ('TYPE '+$n);$t.GetConstructors()|ForEach-Object {$_.ToString()};$t.GetMethods()|Where-Object {$_.DeclaringType -eq $t}|ForEach-Object {$_.ToString()};$t.GetProperties()|ForEach-Object {"$($_.PropertyType) $($_.Name)"}}

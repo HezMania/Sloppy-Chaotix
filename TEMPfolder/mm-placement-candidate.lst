@@ -1,0 +1,219 @@
+00000000                             org $7F000
+0007F000 =0002A630                  MM_ShouldSpawnPlacement equ $2A630
+0007F000 =0001E0C8                  OPL_MakeItem equ $1E0C8
+0007F000 =00000047                  obRespawnNo equ $47
+0007F000 =00000048                  respawn_addr equ $48
+0007F000 =FFFFF770                  v_opl_data equ $FFFFF770
+0007F000 =FFFFF76E                  v_opl_screen equ $FFFFF76E
+0007F000                            ; Exact sorted-X activation scan for MM's six-byte editor placements.
+0007F000                            ; +A is an MM-only count in the tall-stage OPL buffer. Loaded-state bytes
+0007F000                            ; keep their original ordinal and lower seven bits; allocation order is exact.
+0007F000                            MM_InitPlacementCount:
+0007F000 48E7 8040                          movem.l d0/a1,-(sp)
+0007F004 2248                               movea.l a0,a1
+0007F006 7000                               moveq #0,d0
+0007F008                            @count:
+0007F008 0C51 FFFF                          cmpi.w #$FFFF,(a1)
+0007F00C 6700                               beq.s @done
+0007F00E 5240                               addq.w #1,d0
+0007F010 5C49                               addq.w #6,a1
+0007F012 60F4                               bra.s @count
+0007F014                            @done:
+0007F014 31C0 F77A                          move.w d0,(v_opl_data+$A).w
+0007F018 4CDF 0201                          movem.l (sp)+,d0/a1
+0007F01C 4E75                               rts
+0007F01E                            
+0007F01E                            ; Entry is the original @placement point, after live identities were rebuilt.
+0007F01E                            ; A0=list, A2=state, A4=live bits; D4/D5 are the original word window origin.
+0007F01E                            MM_ScanPlacements:
+0007F01E 48E7 1306                          movem.l d3/d6-d7/a5-a6,-(sp)
+0007F022 2C48                               movea.l a0,a6
+0007F024 7C00                               moveq #0,d6
+0007F026 3C38 F77A                          move.w (v_opl_data+$A).w,d6
+0007F02A 6600                               bne.s @countReady
+0007F02C                                    ; Also support empty lists and direct initialized-loader test fixtures.
+0007F02C 0C50 FFFF                          cmpi.w #$FFFF,(a0)
+0007F030 6700 0000                          beq.w @done
+0007F034 6100 FFCA                          bsr.w MM_InitPlacementCount
+0007F038 3C38 F77A                          move.w (v_opl_data+$A).w,d6
+0007F03C                            @countReady:
+0007F03C 3004                               move.w d4,d0
+0007F03E 6100 0000                          bsr.w MM_PlacementLowerBound
+0007F042 3F00                               move.w d0,-(sp)
+0007F044 3004                               move.w d4,d0
+0007F046 0640 0300                          addi.w #768,d0
+0007F04A 6100 0000                          bsr.w MM_PlacementLowerBound
+0007F04E 361F                               move.w (sp)+,d3
+0007F050 3E00                               move.w d0,d7
+0007F052 7401                               moveq #1,d2
+0007F054 204E                               movea.l a6,a0
+0007F056 3004                               move.w d4,d0
+0007F058 0640 0300                          addi.w #768,d0
+0007F05C 6500                               bcs.s @wrapped
+0007F05E                                    ; Nonwrapping interval: prefix, inside, suffix. Do not clear suffix
+0007F05E                                    ; before allocations: the original stops immediately on failure.
+0007F05E 3003                               move.w d3,d0
+0007F060 6100 0000                          bsr.w MM_ClearOutsideCount
+0007F064 3007                               move.w d7,d0
+0007F066 6100 0000                          bsr.w MM_PlacementPointer
+0007F06A 6100 0000                          bsr.w MM_ProcessPlacementRange
+0007F06E 4A40                               tst.w d0
+0007F070 6600                               bne.s @done
+0007F072 3006                               move.w d6,d0
+0007F074 9047                               sub.w d7,d0
+0007F076 6100 0000                          bsr.w MM_ClearOutsideCount
+0007F07A 6000                               bra.s @done
+0007F07C                            @wrapped:
+0007F07C                                    ; A word-wrapped interval has two inside ranges. Keep source order:
+0007F07C                                    ; low prefix first, then outside middle, then high suffix.
+0007F07C 3007                               move.w d7,d0
+0007F07E 6100 0000                          bsr.w MM_PlacementPointer
+0007F082 6100 0000                          bsr.w MM_ProcessPlacementRange
+0007F086 4A40                               tst.w d0
+0007F088 6600                               bne.s @done
+0007F08A 3003                               move.w d3,d0
+0007F08C 9047                               sub.w d7,d0
+0007F08E 6100 0000                          bsr.w MM_ClearOutsideCount
+0007F092 3006                               move.w d6,d0
+0007F094 6100 0000                          bsr.w MM_PlacementPointer
+0007F098 6100 0000                          bsr.w MM_ProcessPlacementRange
+0007F09C                            @done:
+0007F09C 4CDF 60C8                          movem.l (sp)+,d3/d6-d7/a5-a6
+0007F0A0 4E75                               rts
+0007F0A2                            
+0007F0A2                            ; Unsigned lower_bound(target): first source X >= D0, result index in D0.
+0007F0A2                            ; Sorted order, including duplicate X values, is preserved.
+0007F0A2                            MM_PlacementLowerBound:
+0007F0A2 7200                               moveq #0,d1
+0007F0A4 3606                               move.w d6,d3
+0007F0A6                            @search:
+0007F0A6 B243                               cmp.w d3,d1
+0007F0A8 6400                               bhs.s @done
+0007F0AA 3E01                               move.w d1,d7
+0007F0AC DE43                               add.w d3,d7
+0007F0AE E24F                               lsr.w #1,d7
+0007F0B0 3407                               move.w d7,d2
+0007F0B2 D442                               add.w d2,d2
+0007F0B4 4BF6 2000                          lea (a6,d2.w),a5
+0007F0B8 D442                               add.w d2,d2
+0007F0BA DAC2                               adda.w d2,a5
+0007F0BC B055                               cmp.w (a5),d0
+0007F0BE 6300                               bls.s @upper
+0007F0C0 3207                               move.w d7,d1
+0007F0C2 5241                               addq.w #1,d1
+0007F0C4 60E0                               bra.s @search
+0007F0C6                            @upper:
+0007F0C6 3607                               move.w d7,d3
+0007F0C8 60DC                               bra.s @search
+0007F0CA                            @done:
+0007F0CA 3001                               move.w d1,d0
+0007F0CC 4E75                               rts
+0007F0CE                            
+0007F0CE                            ; A5 = source base + six*index. D0/D1 are scratch.
+0007F0CE                            MM_PlacementPointer:
+0007F0CE 3200                               move.w d0,d1
+0007F0D0 D040                               add.w d0,d0
+0007F0D2 D041                               add.w d1,d0
+0007F0D4 D040                               add.w d0,d0
+0007F0D6 4BF6 0000                          lea (a6,d0.w),a5
+0007F0DA 4E75                               rts
+0007F0DC                            
+0007F0DC                            ; Clear only bit7 for D0 contiguous outside placements, in original order.
+0007F0DC                            ; Count-zero, odd starts and byte tails never access another state byte.
+0007F0DC                            MM_ClearOutsideCount:
+0007F0DC 4A40                               tst.w d0
+0007F0DE 6700                               beq.s @done
+0007F0E0 48E7 4010                          movem.l d1/a3,-(sp)
+0007F0E4 3F00                               move.w d0,-(sp)
+0007F0E6 47F2 2002                          lea 2(a2,d2.w),a3
+0007F0EA 320B                               move.w a3,d1
+0007F0EC 0801 0000                          btst #0,d1
+0007F0F0 6700                               beq.s @aligned
+0007F0F2 021B 007F                          andi.b #$7F,(a3)+
+0007F0F6 5340                               subq.w #1,d0
+0007F0F8                            @aligned:
+0007F0F8 3200                               move.w d0,d1
+0007F0FA 0241 0003                          andi.w #3,d1
+0007F0FE E448                               lsr.w #2,d0
+0007F100 5340                               subq.w #1,d0
+0007F102 6B00                               bmi.s @tail
+0007F104                            @longs:
+0007F104 029B 7F7F 7F7F                     andi.l #$7F7F7F7F,(a3)+
+0007F10A 51C8 FFF8                          dbf d0,@longs
+0007F10E                            @tail:
+0007F10E 5341                               subq.w #1,d1
+0007F110 6B00                               bmi.s @advance
+0007F112                            @bytes:
+0007F112 021B 007F                          andi.b #$7F,(a3)+
+0007F116 51C9 FFFA                          dbf d1,@bytes
+0007F11A                            @advance:
+0007F11A 321F                               move.w (sp)+,d1
+0007F11C D441                               add.w d1,d2
+0007F11E 3001                               move.w d1,d0
+0007F120 D241                               add.w d1,d1
+0007F122 D041                               add.w d1,d0
+0007F124 D040                               add.w d0,d0
+0007F126 D0C0                               adda.w d0,a0
+0007F128 4CDF 0802                          movem.l (sp)+,d1/a3
+0007F12C                            @done:
+0007F12C 4E75                               rts
+0007F12E                            
+0007F12E                            ; The source Y, active-identity, remembered-state and MM point filter policy
+0007F12E                            ; is byte-for-byte equivalent to the existing tall-stage activation loop.
+0007F12E                            MM_ProcessPlacementRange:
+0007F12E                            @placement:
+0007F12E B1CD                               cmpa.l a5,a0
+0007F130 6400 0000                          bhs.w @success
+0007F134 3028 0002                          move.w 2(a0),d0
+0007F138 0240 1FFF                          andi.w #$1FFF,d0
+0007F13C 9045                               sub.w d5,d0
+0007F13E 0C40 01E0                          cmpi.w #480,d0
+0007F142 6400 0000                          bhs.w @outside
+0007F146 3202                               move.w d2,d1
+0007F148 E649                               lsr.w #3,d1
+0007F14A 0534 1000                          btst d2,(a4,d1.w)
+0007F14E 6600 0000                          bne.w @next
+0007F152 4A28 0004                          tst.b 4(a0)
+0007F156 6A00                               bpl.s @spawn
+0007F158 0832 0007 2002                     btst #7,2(a2,d2.w)
+0007F15E 6600 0000                          bne.w @next
+0007F162                            @spawn:
+0007F162 1028 0004                          move.b 4(a0),d0
+0007F166 0240 007F                          andi.w #$7F,d0
+0007F16A 0C40 0065                          cmpi.w #$65,d0
+0007F16E 6700                               beq.s @point
+0007F170 0C40 0067                          cmpi.w #$67,d0
+0007F174 6500                               blo.s @allocate
+0007F176 0C40 006A                          cmpi.w #$6A,d0
+0007F17A 6300                               bls.s @point
+0007F17C 0C40 006E                          cmpi.w #$6E,d0
+0007F180 6500                               blo.s @allocate
+0007F182 0C40 006F                          cmpi.w #$6F,d0
+0007F186 6200                               bhi.s @allocate
+0007F188                            @point:
+0007F188 4EB9 0002 A630                     jsr (MM_ShouldSpawnPlacement).l
+0007F18E 4A40                               tst.w d0
+0007F190 6600                               bne.s @outside
+0007F192                            @allocate:
+0007F192 4EB9 0001 E0C8                     jsr (OPL_MakeItem).l
+0007F198 4A40                               tst.w d0
+0007F19A 6600                               bne.s @retry
+0007F19C 08F2 0007 2002                     bset #7,2(a2,d2.w)
+0007F1A2 1342 0047                          move.b d2,obRespawnNo(a1)
+0007F1A6 47F2 2002                          lea 2(a2,d2.w),a3
+0007F1AA 334B 0048                          move.w a3,respawn_addr(a1)
+0007F1AE 5242                               addq.w #1,d2
+0007F1B0 6000 FF7C                          bra.w @placement
+0007F1B4                            @outside:
+0007F1B4 08B2 0007 2002                     bclr #7,2(a2,d2.w)
+0007F1BA                            @next:
+0007F1BA 5C48                               addq.w #6,a0
+0007F1BC 5242                               addq.w #1,d2
+0007F1BE 6000 FF6E                          bra.w @placement
+0007F1C2                            @retry:
+0007F1C2 31FC FFFF F76E                     move.w #-1,(v_opl_screen).w
+0007F1C8 70FF                               moveq #-1,d0
+0007F1CA 4E75                               rts
+0007F1CC                            @success:
+0007F1CC 7000                               moveq #0,d0
+0007F1CE 4E75                               rts

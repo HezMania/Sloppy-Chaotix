@@ -1,0 +1,2 @@
+from pathlib import Path
+p=Path('32x/README.md');s=p.read_bytes().decode('cp1252');s=s.replace('only the final two\nexplosion images (models 148/149)','only the final three\nexplosion images (models 147/148/149)').replace('Their 3,002 raw bytes become 482 encoded bytes plus alignment.','Their 4,562 raw bytes become 1,026 encoded bytes plus alignment.');data=s.encode('cp1252');q=p.with_suffix('.md.tmp');q.write_bytes(data);q.replace(p)

@@ -1,0 +1,2 @@
+from pathlib import Path
+p=Path('32x/README.md');s=p.read_bytes().decode('cp1252');s=s.replace('and a real 32-ring burst; packet and native visibility coverage are asserted.','and a real 32-ring burst; packet and native visibility coverage are asserted.\nAn optional final busy-test argument of 1 also starts a normal monitor\nExplosionItem animation and requires all eight submitted poses, including\nresident RLE frames 147-149. Existing timing limits apply to that case too.');data=s.encode('cp1252');q=p.with_suffix('.md.tmp');q.write_bytes(data);q.replace(p)

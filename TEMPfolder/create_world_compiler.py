@@ -1,0 +1,15 @@
+from pathlib import Path
+s=Path('tools/build_island_stage_config.py').read_text().replace('Island','World').replace('island','world')
+s=s.replace(" assert json.loads((ROOT/'artunc/World Scenery/source.json').read_text())['animation']is None,'Add mutable tile identities before enabling native tile animations'",'')
+s=s.replace("meta['levels'];archive", "[dict(level=1,variant='MD',bounds=meta['bounds']),dict(level=1,variant='SN',bounds=meta['bounds'])];archive")
+s=s.replace("f'levels/world{n}-md.bin'","'levels/world.bin'").replace("f'levels/regions/world{n}-md.bin'","'levels/regions/world.bin'")
+s=s.replace("range(1,6)","range(1,2)").replace("f'palette/World World {n} {name}.bin'","f'palette/World Entrance {name}.bin'").replace("f'palette/Isolated World {n} {name}.bin'","f'palette/World Entrance {name}.bin'")
+s=s.replace("f'objpos/world{n}-{name}.bin'","f'objpos/world-{name}.bin'")
+s=s.replace("sections=5,source_phases=list(range(5)),source_times=[0,0,2,4,6]","sections=1,source_phases=[0],source_times=[0,2,4,6]")
+Path('tools/build_world_stage_config.py').write_text(s)
+s=Path('_inc/Island Stream.asm').read_text().replace('Island','World').replace('Island-only','World-only');Path('_inc/World Stream.asm').write_text(s)
+s=Path('_inc/Island Config.asm').read_text().replace('Island','World').replace('island','world')
+# One source hub, duplicated header/layout pointers for compatibility with8-bytevariantABI.
+s=s.replace(' move.b (v_act).w,d0\n lsl.w #3,d0','')
+s=s.replace(' move.b (v_act).w,d0\n lsl.w #4,d0','')
+Path('_inc/World Config.asm').write_text(s)

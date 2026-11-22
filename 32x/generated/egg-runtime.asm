@@ -1,0 +1,12 @@
+BossPaletteTargetAddress: equ $2603C02C
+EggDecodePoseAddress: equ $06038034
+EggRingPhaseAddress: equ $260372F4
+EggCameraAddress: equ $2600264C
+EggModelsAddress: equ $0602FC34
+EggObjectFrameAddress: equ $2602E60C
+EggObjectCountAddress: equ $2602E308
+EggPackedFrameAddress: equ $26002600
+EggBucketsAddress: equ $2603D5EC
+EggBucketsReadyAddress: equ $2603DA2C
+EggMasterMode: equ 0
+EggSerializeVDP: equ 0

@@ -1,0 +1,5 @@
+from pathlib import Path
+p=Path('tools/test_kai_field_source_projection.py');s=p.read_text().replace('from PIL import Image,ImageDraw','import math\nfrom build_title_art import png_pixels')
+s=s.replace("on=Image.open(R/'TEMPfolder/kai-field-on.png').convert('RGB');off=Image.open(R/'TEMPfolder/kai-field-off.png').convert('RGB')\npred=Image.new('I',(320,224),-1);draw=ImageDraw.Draw(pred)","_,_,on=png_pixels(R/'TEMPfolder/kai-field-on.png');_,_,off=png_pixels(R/'TEMPfolder/kai-field-off.png')\npred=[[-1]*320 for _ in range(224)]")
+s=s.replace("for q in polys:draw.polygon(q['vertices'],fill=q['color'])", "for q in polys:\n v=q['vertices']\n for y in range(max(0,min(p[1]for p in v)),min(224,max(p[1]for p in v))):\n  xs=[]\n  for i,(x1,y1)in enumerate(v):\n   x2,y2=v[(i+1)%4]\n   if min(y1,y2)<=y<max(y1,y2):xs.append(x1+(y-y1)*(x2-x1)/(y2-y1))\n  if len(xs)>=2:\n   for x in range(max(0,math.ceil(min(xs))),min(320,math.ceil(max(xs)))):pred[y][x]=q['color']")
+s=s.replace('a=on.getpixel((x,y));b=off.getpixel((x,y))','a=on[y][x];b=off[y][x]').replace('c=pred.getpixel((x,y))','c=pred[y][x]');p.write_text(s)

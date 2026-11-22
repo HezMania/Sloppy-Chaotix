@@ -1,0 +1,89 @@
+ org 0
+ mov.l #100887264,r0
+ mov.l @r0,r0
+ shll2 r0
+ shll2 r0
+ shll r0
+ mov r0,r11
+ mova RingSpanRows,r0
+ add r0,r11
+ mov.w #512,r2
+RingSpanRow:
+ mov #2,r12
+RingSpanRun:
+ mov.b @r11+,r0
+ extu.b r0,r0
+ mov r0,r5
+ and #15,r0
+ tst r0,r0
+ bt RingSpanNextRun
+ mov r0,r10
+ shlr2 r5
+ shlr2 r5
+ mov r7,r9
+ add r5,r9
+ mov r8,r13
+ add r5,r13
+ mov #16,r0
+ sub r10,r0
+ sub r0,r13
+ shll2 r0
+ mov r0,r5
+ mova RingSpanCopy,r0
+ add r5,r0
+ jmp @r0
+ nop
+ cnop 0,4
+RingSpanCopy:
+ mov.b @r9+,r0
+ mov.b r0,@r13
+ mov.b @r9+,r0
+ mov.b r0,@(1,r13)
+ mov.b @r9+,r0
+ mov.b r0,@(2,r13)
+ mov.b @r9+,r0
+ mov.b r0,@(3,r13)
+ mov.b @r9+,r0
+ mov.b r0,@(4,r13)
+ mov.b @r9+,r0
+ mov.b r0,@(5,r13)
+ mov.b @r9+,r0
+ mov.b r0,@(6,r13)
+ mov.b @r9+,r0
+ mov.b r0,@(7,r13)
+ mov.b @r9+,r0
+ mov.b r0,@(8,r13)
+ mov.b @r9+,r0
+ mov.b r0,@(9,r13)
+ mov.b @r9+,r0
+ mov.b r0,@(10,r13)
+ mov.b @r9+,r0
+ mov.b r0,@(11,r13)
+ mov.b @r9+,r0
+ mov.b r0,@(12,r13)
+ mov.b @r9+,r0
+ mov.b r0,@(13,r13)
+ mov.b @r9+,r0
+ mov.b r0,@(14,r13)
+ mov.b @r9+,r0
+ mov.b r0,@(15,r13)
+RingSpanNextRun:
+ dt r12
+ bf RingSpanRun
+ add r1,r7
+ add r2,r8
+ dt r4
+ bf RingSpanRow
+ rts
+ mov #1,r0
+ lits
+ cnop 0,4
+RingSpanRows:
+ dc.b 86,0,58,0,44,0,21,165,19,195,4,196,3,211,3,211,3,211,3,211,4,196,19,195,21,165,44,0,58,0,86,0
+ dc.b 86,0,57,0,43,0,37,149,20,179,20,180,19,195,19,195,19,195,19,195,20,180,20,164,37,149,43,0,57,0,86,0
+ dc.b 100,0,71,0,57,0,52,148,36,163,36,164,36,179,36,179,36,179,36,179,36,164,36,163,58,0,57,0,71,0,100,0
+ dc.b 36,0,22,0,22,0,8,0,8,0,4,83,4,83,4,83,4,83,4,83,4,83,8,0,8,0,22,0,22,0,36,0
+ dc.b 50,0,36,0,22,0,22,0,22,0,22,0,22,0,22,0,22,0,22,0,22,0,22,0,22,0,22,0,36,0,50,0
+ dc.b 36,0,22,0,22,0,8,0,8,0,3,68,3,68,3,68,3,68,3,68,3,68,8,0,8,0,22,0,22,0,36,0
+ dc.b 100,0,87,0,73,0,52,148,51,164,36,164,35,164,35,164,35,164,35,164,36,164,51,164,58,0,73,0,87,0,100,0
+ dc.b 86,0,73,0,59,0,37,149,35,180,20,180,19,195,19,195,19,195,19,195,20,180,36,180,37,149,59,0,73,0,86,0

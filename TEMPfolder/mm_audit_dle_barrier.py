@@ -1,0 +1,8 @@
+import hashlib,re
+from pathlib import Path
+p=Path('tools/audit_mm_oscillator_dependencies.py');s=p.read_text();code=Path('_inc/DynamicLevelEvents.asm').read_text();head=code.split('DLE_Index:',1)[0];normalized='\n'.join(l.split(';')[0].strip()for l in head.splitlines()if l.split(';')[0].strip());digest=hashlib.sha256(normalized.encode()).hexdigest();print(digest)
+s=s.replace(" texts={path:text(path)for path in files};labels={};edges={}",f" texts={{path:text(path)for path in files}};labels={{}};edges={{}}\n dle_head=texts['_inc/DynamicLevelEvents.asm'].split('DLE_Index:',1)[0]\n dle_normalized='\\n'.join(l.split(';')[0].strip()for l in dle_head.splitlines()if l.split(';')[0].strip())\n dle_header_reviewed=hashlib.sha256(dle_normalized.encode()).hexdigest()=='{digest}'\n dle_targets=re.findall(r'dc\\.w\\s+(\\w+)-DLE_Index',texts['_inc/DynamicLevelEvents.asm'],re.I)\n dle_mm_noop=len(dle_targets)>=6 and dle_targets[5]=='TTZ_Return'")
+s=s.replace("  edges[path]=targets\n consumers=", "  edges[path]=targets\n  if path=='_inc/DynamicLevelEvents.asm':\n   # MM selects TTZ_Return; the reviewed generic boundary tail never calls\n   # GHZ's boss. Keep GHZ-specific labels in reverse closure but exclude\n   # the guarded generic dispatcher from consumer labels.\n   labels[path]-=set(re.findall(r'^([A-Za-z_]\\w*):',dle_head,re.M))\n consumers=")
+s=s.replace(" reasons=[]\n if counts", " reasons=[]\n if not dle_header_reviewed or not dle_mm_noop:reasons.append('MM dynamic event dispatch changed; retain updater pending review')\n if counts")
+s=s.replace("conservative_consumer_file_closure=sorted(consumers),", "conservative_consumer_file_closure=sorted(consumers),mm_dynamic_events_noop=dle_header_reviewed and dle_mm_noop,")
+p.write_text(s)

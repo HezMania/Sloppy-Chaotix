@@ -1,0 +1,193 @@
+# Experimental native boss frame ownership
+
+The backend remains disabled unless the diagnostic writes word 2 to
+`BPN_ModeRequest` after a custom boss has entered live gameplay. The published
+ROM and boss menu are unchanged. The diagnostic now covers all seven encounters:
+Egg Barrier, Botanic Base, Speed Slider, Amazing Arena, Techno Tower, the selector
+and Metal Sonic Kai. Egg Barrier always retains full acknowledged-pair transport,
+even when a stale diagnostic FIFO flag is present.
+
+`32x/boss-pipeline-native-abi.asm` defines the native allocation. The two 4608-byte
+slots at FF3C00 and FF4E00 own a full 16-byte player descriptor, stage identity and
+resident pointer, HUD payload and up to 128 six-byte object records. Native
+controls occupy FF7B80 upward; the MD capture module owns FF7D00..7D7F. Diagnostic
+counters at FF7FF0..7FFF are separate. FF F588 is a persistent scene-epoch serial
+outside the arena transition chunk clear. Every control/slot reference below
+FFFF8000 uses absolute-long addressing.
+
+GPU capture releases a slot's temporary pose storage for MD jobs, but does not
+release the slot itself. Slot header0..3F stays intact. MD owns +0E/+10/+12/+14
+for replaying the original DMA-register/latch side effects; native owns pose
+count+20, previous count+22 and the optional eight-byte dirty-pair mask+28.
+
+The producer seals the descriptor before BuildSprites, allowing an early GPU
+upload. EndUpdate independently marks native visual production complete. VBlank
+may capture only an uploaded slot which also has NativeReady. A missing owner
+holds visual producers and their pending flags; input/music continue. A later
+simulation update cannot overwrite a frame whose MD producers remain uncaptured.
+
+READY alone never flips. Main-loop pumping publishes the armed native slot,
+full ticket, epoch and target bank before issuing6027. VBlank replays only that
+slot when the physical bank latch matches. Drain retains an already-armed slot
+until this commit, then cancels unarmed work and acknowledges the new epoch.
+Scene, pause, hub/title and character-bank paths cross this barrier.
+
+Timeout retains the outstanding odd command. It cannot be replaced by another
+transaction until its exact ACK arrives. Capture overflow marks a failed slot;
+partial MD bytes cannot be armed. No successful build or ownership smoke test
+establishes NTSC speed.
+
+## Current evidence
+
+On immutable E7FF, the actual native Mode2 ownership smoke advanced all three
+prototype encounters without faults. Kai also passed an actual Start/pause/A
+hub exit with drained ownership. Parent tests independently verified physical
+FS and full MD-ticket progression. SSZ and CTTZ were approximately half rate;
+these are failures, not acceptable performance.
+
+The early descriptor upload and late active-display pump remain experimental.
+Kai's normal strict control subsequently passed60 Hz, while a busy ring-loss
+case failed. All busy cases and existing player/object/HUD/slope regressions
+remain required before adoption.
+
+The optional dirty-pair transport is a separate diagnostic, enabled only by
+`BPN_UseDelta=1` at FF7BD0. Default0 retains full acknowledged pairs; Egg Barrier
+keeps its original policy. Count changes use full reset and full pairs. A stable
+count may send exact indexed changed pairs from the owned mask. Original direct
+vertex/mesh writers conservatively invalidate every pair. This path requires
+actual committed-buffer and gameplay proof before adoption; FIFO is not used.
+
+## Immutable seal and live receipt checks
+
+The pre-BuildSprites seal marks `v_mars_earlypublished` independently of transport
+completion. A deferred upload must not cause the main-loop fallback to seal the
+same slot again. The second seal would otherwise copy an already-cleared dirty
+mask and discard real changes.
+
+`tools/test_boss_packet_seal.py` passed 16 actual 68000 cases on FC8499: zero,
+odd and 128-record payloads, all descriptor bytes and GPRs, and a second call
+with changed inputs which cannot mutate the original 4608-byte slot or consume
+later producer flags.
+
+`tools/test_boss_live_pipeline_packets.py` then ran real boss/player handlers,
+a 32-ring burst and a deliberate three-frame upload deferral. On FC8499, SSZ,
+CTTZ and Kai passed 85, 86 and 64 sequential comparisons of all 768 committed
+GPU bytes respectively. All three showed 32 live lost-ring actors and 32 actual
+committed ring draw records, including growth, shrinkage and odd record counts.
+The same SSZ test on pre-fix 1CD11D failed on stale moving-ring pairs after the
+deferral. This negative control confirms the test detects the lost dirty mask.
+
+These tests serialize SDRAM for byte inspection and establish correctness only.
+They do not replace the unsaved physical-FS/native-update timing checks.
+
+
+## Cold ownership and Debug Mode barriers (prototype)
+
+Persistent native ownership uses `$FFF5AA` (`$4250` when configured), outside
+transition-owned chunks. `$FFF5AC=2` requests cold activation for a standalone
+encounter1..7; the level-start hook consumes it after loading and clears stale
+low-RAM mode words. `$FFF5AE` remembers Debug Mode resume, and `$FFF5AF` owns the
+resumable legacy-to-park handoff. These six bytes follow the primary-only-ring
+byte at `$FFF5A8` and precede the existing long at `$FFF5B0`.
+
+Before configuring, the native producer completes a legacy packet, waits for
+its exact even acknowledgment, requests the visible park and waits for freshly
+published readiness markers. During the park handshake the legacy publisher
+cannot overwrite the command. An incomplete handoff blocks simulation rather
+than discarding a ticket. Configure publishes persistent ownership last; Drain
+clears it only after the previous armed MD ticket has physically committed.
+
+Debug entry first presents complete MD-ready tickets (their producer flags have
+already been acknowledged), then drains before changing the player into a debug
+object. Pending cold park/Configure handshakes are completed before a scene
+barrier drains them. Debug
+placement and large DPLC uploads use the legacy backend; exit requests a new
+parked epoch. All of this remains opt-in and requires cold-entry/debug transition
+validation; the earlier live activation tests do not establish these new paths.
+
+
+## Input ownership
+
+VBlank reads both physical controllers into `$FF7BD2..7BD5` and accumulates
+pressed edges at `$FF7BD6..7BD7`. `$FF7BD8` marks the immutable simulation input
+snapshot. BeginUpdate copies held/pressed values to the existing controller
+variables while interrupts are masked briefly; VBlank never changes those
+values during the update. EndUpdate exposes the latest held state and pending
+edges for pause handling. Gameplay edges are consumed once; primary Start stays
+pending until PauseGame drains the backend. Drain releases the snapshot before
+returning to ordinary input handling.
+
+Only the existing selected MD-capture and hold VBlank branches use this reader.
+The ordinary controller reader and ordinary branch predicate count are unchanged.
+
+On C3C61, actual 68000 checks passed 256 two-port snapshot cases and 288 actual
+controller hardware comparisons against the unchanged reader. Fresh cold entry,
+three actual Debug Mode entry/placement/exit cycles and fresh epoch progression
+passed for SSZ, CTTZ and Kai. Kai previously lost a B edge when VBlank arrived
+after Sonic's control read and the following update was blocked. The shadow
+reader preserves that edge. Real Start pause/drain and A hub exits also passed
+for all three encounters. These are lifecycle/control checks, not strict speed
+or pixel synchronization evidence.
+
+
+## Owned FIFO diagnostic (default off)
+
+`$FF7BDA=1` selects a complete pose FIFO transaction for owned Mode2 slots.
+Egg Barrier and the legacy sender keep their existing acknowledged-pair policy.
+`$FF7BDC` retains the slot; `$FF7BE0..7BEB` retain its word cursor, transfer count,
+logical even count, phase, full ticket and epoch. `$FF7BEC` is a diagnostic
+four-word-group budget; zero selects the normal deadline-limited budget.
+
+After NativeReady, bounded payload continuation is allowed inside blank: all
+SAT/scroll producers are complete, and returning immediately to the next blank
+would otherwise starve the sender forever. Early uploads retain the VC220 margin.
+The sender never disables DREQ while DMA is incomplete. A bounded return keeps
+the exact slot and cursor; Drain finishes that immutable payload, waits for600D,
+then cancels the unsealed binding through6029. No final descriptor is published
+until all object bytes have arrived. Odd-record padding and four additional
+zero bytes are written before the immutable seal, never during transmission.
+
+Sega's MAR-32-R4-072294 manual pp23/84/85 requires four-word DREQ lengths,
+FULL checks every four words and matched SH2 TCR/DREQ length. The implementation
+follows those restrictions. When even logical count2 mod4 needs four extra DMA
+padding bytes, the owned/bound slave saves and restores exactly that unused
+longword before publishing Count/600D. Thus all768 committed bytes can match the
+pair writer without relying on unequal hardware counts or clearing old tails.
+
+Upstream PicoDrive `pico/32x/sh2soc.c` dreq0_do marks the receiver asleep after an
+incomplete FIFO group and wakes it on transfer completion. `memory.c` clears the
+FIFO when DREQ is disabled but does not complete that sleeping DMA. This explains
+the previous four-word abort failure in the audited upstream model; the tested
+DLL revision is unknown, so actual-core tests remain authoritative.
+
+Primary references: [Sega hardware manual](https://consolemods.org/wiki/images/e/e9/32X_Hardware_Manual_1994_Sega_text.pdf),
+[PicoDrive DREQ implementation](https://github.com/notaz/picodrive/blob/master/pico/32x/sh2soc.c),
+[PicoDrive register implementation](https://github.com/notaz/picodrive/blob/master/pico/32x/memory.c).
+
+This protocol is diagnostic only until complete/count/padding/canary,
+partial-pause/resume/finish-cancel, live binding, and unchanged NTSC tests pass.
+
+
+On diagnostic498D, `test_boss_owned_fifo.py` passed all129 counts0..128 against
+an independent pair-write expectation for all768 committed bytes. It exercised
+actual producer CopyPoses padding, full-frame overrun/partial-render canaries,
+full-ticket/epoch rejection, twelve-video-frame partial pauses after four words,
+and finish-before-cancel recovery. The paused DMA retains TCR4/376/380 with DE
+set; resumed transfers reach TCR0 and CHCR0. No physical hardware was tested.
+
+The unchanged live receipt assertions also passed with FIFO selected: SSZ1800
+video frames gave283 receipts/170 full768-byte comparisons/283 immutable active
+frames; CTTZ1800 gave340/307/336; Kai180 gave33/29/33. Each included a real32-ring
+burst and three-frame forced upload deferral. SSZ/CTTZ needed the longer
+observation window because IRQ capture can overwrite the readable native slot
+between host samples; no minimum assertion was reduced. These SDRAM-inspection
+tests do not establish NTSC speed.
+
+
+A diagnostic-only FIFO-entry counter separately proves the Egg policy on498D.
+With UseFIFO explicitly1, Egg makes zero FIFO calls while the six other bosses
+make63–66 calls over three actual Debug Mode/placement/resume cycles. All seven
+pass with and without the FIFO selection. The counter's RAM stub is installed
+only after terrain loading, which clears low native RAM; it is never used for
+strict performance measurements. Reports end in `-fifo-guard.json` and identify
+both the base ROM hash and the instrumented ROM hash.

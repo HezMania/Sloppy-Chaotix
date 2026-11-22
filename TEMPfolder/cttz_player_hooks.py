@@ -1,0 +1,6 @@
+exec((__import__('pathlib').Path.cwd()/'TEMPfolder/integrate_cttz.py').read_text().split("edit('Constants.asm'")[0])
+edit('_inc/CTTZ Config.asm',[('bsr.s CTTZ_VariantOffset','bsr.w CTTZ_VariantOffset')])
+edit('_inc/Terrain128.asm',[('@ordinaryChunks:\n','@ordinaryChunks:\n        cmpi.b #id_CTZ,(v_zone).w\n        bne.s @kosChunks\n        jmp (CTTZ_UnpackChunks).l\n@kosChunks:\n')])
+edit('sonic.asm',[('loc_12C7E:\n','loc_12C7E:\n        cmpi.b #id_CTZ,(v_zone).w\n        bne.s @cttzConveyorReady\n        jsr (CTTZ_ConveyorActor).l\n@cttzConveyorReady:\n')])
+edit('_incObj/Tails.asm',[('@display:\n        move.b (v_anglebuffer).w,$3A(a0)','@display:\n        cmpi.b #id_CTZ,(v_zone).w\n        bne.s @cttzConveyorReady\n        jsr (CTTZ_ConveyorActor).l\n@cttzConveyorReady:\n        move.b (v_anglebuffer).w,$3A(a0)')])
+edit('_incObj/sub ReactToItem.asm',[('ReactToItem:\n','ReactToItem:\n        cmpi.b #id_CTZ,(v_zone).w\n        bne.s @cttzUnlocked\n        cmpa.w #v_player,a0\n        bne.s @cttzPartner\n        tst.w (v_cttz_effects+8).w\n        bne.s @cttzHeld\n        bra.s @cttzUnlocked\n@cttzPartner:\n        tst.w (v_cttz_effects+10).w\n        beq.s @cttzUnlocked\n@cttzHeld:\n        rts\n@cttzUnlocked:\n')])

@@ -1,0 +1,72 @@
+BPN_ABI_Defined equ 1
+; Native frame ownership ABI. Every address below $FFFF8000 requires absolute-long.
+; Slots are live-boss-only: transition loaders own/clear these addresses.
+BPN_ModeRequest equ $FFFF7B80 ; 0 legacy, 1 same-frame oracle, 2 overlap
+BPN_Mode equ $FFFF7B82
+BPN_Epoch equ $FFFF7B84
+BPN_NextTicket equ $FFFF7B86
+BPN_BuildIndex equ $FFFF7B88
+BPN_BuildSlot equ $FFFF7B8A
+BPN_CaptureSlot equ $FFFF7B8E
+BPN_ArmedSlot equ $FFFF7B92
+BPN_ArmedBank equ $FFFF7B96
+BPN_CapturedTicket equ $FFFF7B98
+BPN_CapturedEpoch equ $FFFF7B9A
+BPN_ArmedTicket equ $FFFF7BA0
+BPN_ArmedEpoch equ $FFFF7BA2
+BPN_PresentedTicket equ $FFFF7BA4
+BPN_PresentedEpoch equ $FFFF7BA6
+BPN_Fault equ $FFFF7BAC
+BPN_Configured equ $FFFF7BAE
+BPN_CapturedCount equ $FFFF7BB0
+BPN_PresentedCount equ $FFFF7BB4
+BPN_ArmedCount equ $FFFF7BB8
+BPN_StallCount equ $FFFF7BBC
+BPN_Slot0 equ $FFFF3C00
+BPN_Slot1 equ $FFFF4E00
+BPN_SlotBytes equ $1200
+BPN_State equ 0
+BPN_SceneEpoch equ 2
+BPN_Ticket equ 4
+BPN_Index equ 6
+BPN_LegacyCommand equ 8
+BPN_Flags equ $A
+BPN_MDUsed equ $C
+BPN_Descriptor equ $40 ; complete 16-byte COMM packet
+BPN_Hud equ $50 ; eight payload bytes, then command word
+BPN_Stage equ $5C ; identity long, resident-bank pointer long
+BPN_PoseCount equ $20
+BPN_Poses equ $64 ; maximum128*6 bytes; becomes MD stream after CAPTURED
+BPN_Building equ 1
+BPN_DescriptorReady equ 2
+BPN_Uploaded equ 4
+BPN_NativeReady equ 8
+BPN_MDReady equ $10
+BPN_GPUReady equ $20
+BPN_Armed equ $40
+BPN_Presented equ $80
+BPN_Failed equ $8000
+BPN_PreparingSnapshot equ $FFFF7BCC
+BPN_TransportCommand equ $FFFF7BCE
+BPN_EpochSerial equ $FFFFF588 ; unused diagnostics gap, outside arena transition clear
+BPN_OwnerMagic equ $FFFFF5AA ; persistent ownership, not transition chunk RAM
+BPN_OwnerValue equ $4250
+BPN_ColdRequest equ $FFFFF5AC ; request2 survives arena chunk loading
+BPN_DebugResume equ $FFFFF5AE ; byte
+BPN_ColdPhase equ $FFFFF5AF ; byte; freezes legacy publisher during park
+BPN_UseDelta equ $FFFF7BD0 ; diagnostic only, zero retains full acknowledged pairs
+BPN_InputPhysical equ $FFFF7BD2 ; physical ports1/2 held,pressed bytes
+BPN_InputPending1 equ $FFFF7BD6
+BPN_InputPending2 equ $FFFF7BD7
+BPN_InputActive equ $FFFF7BD8 ; live F604..F607 immutable during simulation
+BPN_UseFIFO equ $FFFF7BDA ; diagnostic only, never selected by defaults
+BPN_FifoSlot equ $FFFF7BDC
+BPN_FifoCursor equ $FFFF7BE0 ; words accepted by FIFO, multiples of4
+BPN_FifoWords equ $FFFF7BE2 ; matched TCR/DREQ count, multiple4
+BPN_FifoCount equ $FFFF7BE4 ; even logical count matching pair ABI
+BPN_FifoPhase equ $FFFF7BE6 ; 0none,1startACK,2payload,3terminalACK
+BPN_FifoTicket equ $FFFF7BE8
+BPN_FifoEpoch equ $FFFF7BEA
+BPN_FifoBudget equ $FFFF7BEC ; diagnostic groups per Pump, zero=normal
+BPN_PreviousCount equ $22
+BPN_PairMask equ $28 ; eight owned bytes, no DMA-header overlap

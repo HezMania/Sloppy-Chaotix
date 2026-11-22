@@ -1,0 +1,366 @@
+00000000                              org $06000000
+06000000 0000 0000 0603    +          dc.l MasterStart,$0603FF00,MasterStart,$0603FF00
+06000010                              dcb.l 124,MasterStart
+06000200 0000 0000 0603    +          dc.l SlaveStart,$0603FE00,SlaveStart,$0603FE00
+06000210                              dcb.l 124,MasterStart
+06000400                      MasterStart:
+06000400 9000                         mov.w #$F0,r0
+06000402 400E                         ldc r0,sr
+06000404 DF00                         mov.l #$0603FF00,r15
+06000406 D100                         mov.l #$20004020,r1
+06000408 D200                         mov.l #$4D5F4F4B,r2
+0600040A                      MasterWait:
+0600040A 6012                         mov.l @r1,r0
+0600040C 3020                         cmp/eq r2,r0
+0600040E 89FC                         bt MasterWait
+06000410 D100                         mov.l #$20004022,r1
+06000412 E2FF                         mov #-1,r2
+06000414                      MasterWaitMD:
+06000414 6011                         mov.w @r1,r0
+06000416 3020                         cmp/eq r2,r0
+06000418 8BFC                         bf MasterWaitMD
+0600041A D000                         mov.l #UnitMain,r0
+0600041C 402B                         jmp @r0
+0600041E 0009                         nop
+06000424 0000 0000 0000    +          lits
+06000438                              org $06000500
+06000500                      SlaveStart:
+06000500 AFFE                         bra SlaveStart
+06000502 0009                         nop
+06000504                              org $06000600
+06000600                      UnitMain:
+06000600 D400                         mov.l #$26002000,r4
+06000602                      UnitWait:
+06000602 6042                         mov.l @r4,r0
+06000604 2008                         tst r0,r0
+06000606 89FC                         bt UnitWait
+06000608 5041                         mov.l @(4,r4),r0
+0600060A D200                         mov.l #$26008000,r2
+0600060C D600                         mov.l #$26003000,r6
+0600060E D700                         mov.l #CTTZSpecialRecord,r7
+06000610 470B                         jsr @r7
+06000612 0009                         nop
+06000614 D400                         mov.l #$26002000,r4
+06000616 E000                         mov #0,r0
+06000618 2402                         mov.l r0,@r4
+0600061A E001                         mov #1,r0
+0600061C 1404                         mov.l r0,@(16,r4)
+0600061E AFF0                         bra UnitWait
+06000620 0009                         nop
+06000624 0000 0000 0000    +          lits
+06000634                      ; Transition-loaded CTTZ PIC helpers. Only SDRAM is accessed during gameplay.
+06000634                              org $06000800
+06000800                      CTTZBankInit:
+06000800 000B                         rts
+06000802 0009                         nop
+06000804                      
+06000804                      ; Native MD planes own the complete background. Restore transparent 32X pixels.
+06000804                      ; r2=normal framebuffer, r3=height, r7=4-byte-aligned width; r8-r14 preserved.
+06000804                      CTTZTransparentRestore:
+06000804 2F46                         mov.l r4,@-r15
+06000806 9100                         mov.w #512,r1
+06000808 3178                         sub r7,r1
+0600080A E408                         mov #8,r4
+0600080C E000                         mov #0,r0
+0600080E                      CTTZClearRow:
+0600080E 6573                         mov r7,r5
+06000810 4509                         shlr2 r5
+06000812 3542                         cmp/hs r4,r5
+06000814 8B00                         bf CTTZClearTail
+06000816                      CTTZClearEight:
+06000816 2202                         mov.l r0,@r2
+06000818 1201                         mov.l r0,@(4,r2)
+0600081A 1202                         mov.l r0,@(8,r2)
+0600081C 1203                         mov.l r0,@(12,r2)
+0600081E 1204                         mov.l r0,@(16,r2)
+06000820 1205                         mov.l r0,@(20,r2)
+06000822 1206                         mov.l r0,@(24,r2)
+06000824 1207                         mov.l r0,@(28,r2)
+06000826 7220                         add #32,r2
+06000828 75F8                         add #-8,r5
+0600082A 3542                         cmp/hs r4,r5
+0600082C 89F3                         bt CTTZClearEight
+0600082E                      CTTZClearTail:
+0600082E 2558                         tst r5,r5
+06000830 8900                         bt CTTZClearNext
+06000832                      CTTZClearWord:
+06000832 2202                         mov.l r0,@r2
+06000834 7204                         add #4,r2
+06000836 4510                         dt r5
+06000838 8BFB                         bf CTTZClearWord
+0600083A                      CTTZClearNext:
+0600083A 321C                         add r1,r2
+0600083C 4310                         dt r3
+0600083E 8BE6                         bf CTTZClearRow
+06000840 64F6                         mov.l @r15+,r4
+06000842 000B                         rts
+06000844 0009                         nop
+06000846 0000                         lits
+06000848                      
+06000848                      ; Codec3 is a raw LZ4 block. SSZDecodeInto has already consumed its format byte.
+06000848                      ; r7=stream, r8=destination base, r11=destination cursor, r2=decoded byte count.
+06000848                      ; Match copying remains bytewise because distances may overlap.
+06000848                      CTTZLZDecode:
+06000848 60C3                         mov r12,r0
+0600084A 8804                         cmp/eq #4,r0
+0600084C 8B00                         bf CTTZLZToken
+0600084E A000                         bra CTTZD8Decode
+06000850 0009                         nop
+06000852                      CTTZLZToken:
+06000852 6074                         mov.b @r7+,r0
+06000854 600C                         extu.b r0,r0
+06000856 6303                         mov r0,r3
+06000858 C90F                         and #15,r0
+0600085A 6403                         mov r0,r4
+0600085C 4309                         shlr2 r3
+0600085E 4309                         shlr2 r3
+06000860 6033                         mov r3,r0
+06000862 880F                         cmp/eq #15,r0
+06000864 8B00                         bf CTTZLZLiteralReady
+06000866 9500                         mov.w #255,r5
+06000868                      CTTZLZLiteralExtend:
+06000868 6074                         mov.b @r7+,r0
+0600086A 600C                         extu.b r0,r0
+0600086C 330C                         add r0,r3
+0600086E 3050                         cmp/eq r5,r0
+06000870 89FA                         bt CTTZLZLiteralExtend
+06000872                      CTTZLZLiteralReady:
+06000872 3238                         sub r3,r2
+06000874 2338                         tst r3,r3
+06000876 8900                         bt CTTZLZAfterLiteral
+06000878                      CTTZLZLiteral:
+06000878 6074                         mov.b @r7+,r0
+0600087A 2B00                         mov.b r0,@r11
+0600087C 7B01                         add #1,r11
+0600087E 4310                         dt r3
+06000880 8BFA                         bf CTTZLZLiteral
+06000882                      CTTZLZAfterLiteral:
+06000882 2228                         tst r2,r2
+06000884 8900                         bt CTTZLZDone
+06000886 6074                         mov.b @r7+,r0
+06000888 650C                         extu.b r0,r5
+0600088A 6074                         mov.b @r7+,r0
+0600088C 600C                         extu.b r0,r0
+0600088E 4018                         shll8 r0
+06000890 250B                         or r0,r5
+06000892 69B3                         mov r11,r9
+06000894 3958                         sub r5,r9
+06000896 6043                         mov r4,r0
+06000898 880F                         cmp/eq #15,r0
+0600089A 8B00                         bf CTTZLZMatchReady
+0600089C 9500                         mov.w #255,r5
+0600089E                      CTTZLZMatchExtend:
+0600089E 6074                         mov.b @r7+,r0
+060008A0 600C                         extu.b r0,r0
+060008A2 340C                         add r0,r4
+060008A4 3050                         cmp/eq r5,r0
+060008A6 89FA                         bt CTTZLZMatchExtend
+060008A8                      CTTZLZMatchReady:
+060008A8 7404                         add #4,r4
+060008AA 3248                         sub r4,r2
+060008AC                      CTTZLZMatch:
+060008AC 6094                         mov.b @r9+,r0
+060008AE 2B00                         mov.b r0,@r11
+060008B0 7B01                         add #1,r11
+060008B2 4410                         dt r4
+060008B4 8BFA                         bf CTTZLZMatch
+060008B6 2228                         tst r2,r2
+060008B8 8B00                         bf CTTTZLZTokenContinue
+060008BA                      CTTZLZDone:
+060008BA 000B                         rts
+060008BC 6983                         mov r8,r9
+060008BE                      CTTTZLZTokenContinue:
+060008BE AFC8                         bra CTTZLZToken
+060008C0 0009                         nop
+060008C2 0000                         lits
+060008C4                      
+060008C4                      ; r0=special record tag, r2=bank, r6=object work. Return model pointer in r1.
+060008C4                      ; D8's continuous scaler is supplied by this same resident entry point.
+060008C4                      CTTZSpecialRecord:
+060008C4 C9FF                         and #255,r0
+060008C6 E179                         mov #121,r1
+060008C8 3012                         cmp/hs r1,r0
+060008CA 8900                         bt CTTZDoorRecord
+060008CC 572E                         mov.l @(56,r2),r7
+060008CE 372C                         add r2,r7
+060008D0 2008                         tst r0,r0
+060008D2 8B00                         bf CTTZD8Scaled
+060008D4 6172                         mov.l @r7,r1
+060008D6 000B                         rts
+060008D8 312C                         add r2,r1
+060008DA                      CTTZD8Scaled:
+060008DA 4008                         shll2 r0
+060008DC 4008                         shll2 r0
+060008DE 5367                         mov.l @(28,r6),r3
+060008E0 E502                         mov #2,r5
+060008E2 2539                         and r3,r5
+060008E4 4508                         shll2 r5
+060008E6 305C                         add r5,r0
+060008E8 E5FD                         mov #-3,r5
+060008EA 2359                         and r5,r3
+060008EC 1637                         mov.l r3,@(28,r6)
+060008EE 5373                         mov.l @(12,r7),r3
+060008F0 330C                         add r0,r3
+060008F2 5572                         mov.l @(8,r7),r5
+060008F4 352C                         add r2,r5
+060008F6 2532                         mov.l r3,@r5
+060008F8 332C                         add r2,r3
+060008FA 8432                         mov.b @(2,r3),r0
+060008FC 630C                         extu.b r0,r3
+060008FE 6033                         mov r3,r0
+06000900 8153                         mov.w r0,@(6,r5)
+06000902 8155                         mov.w r0,@(10,r5)
+06000904 4000                         shll r0
+06000906 8152                         mov.w r0,@(4,r5)
+06000908 8154                         mov.w r0,@(8,r5)
+0600090A 5171                         mov.l @(4,r7),r1
+0600090C 312C                         add r2,r1
+0600090E 6703                         mov r0,r7
+06000910 6033                         mov r3,r0
+06000912 600B                         neg r0,r0
+06000914 8111                         mov.w r0,@(2,r1)
+06000916 8116                         mov.w r0,@(12,r1)
+06000918 7301                         add #1,r3
+0600091A 4321                         shar r3
+0600091C 603B                         neg r3,r0
+0600091E 8112                         mov.w r0,@(4,r1)
+06000920 8117                         mov.w r0,@(14,r1)
+06000922 6073                         mov r7,r0
+06000924 8113                         mov.w r0,@(6,r1)
+06000926 8553                         mov.w @(6,r5),r0
+06000928 8114                         mov.w r0,@(8,r1)
+0600092A 000B                         rts
+0600092C 0009                         nop
+0600092E                      CTTZDoorRecord:
+0600092E 7087                         add #-121,r0
+06000930 E148                         mov #72,r1
+06000932 3012                         cmp/hs r1,r0
+06000934 8900                         bt CTTZSpecialInvalid
+06000936 6303                         mov r0,r3
+06000938 E507                         mov #7,r5
+0600093A 2359                         and r5,r3
+0600093C 4308                         shll2 r3
+0600093E 4300                         shll r3
+06000940 572C                         mov.l @(48,r2),r7
+06000942 372C                         add r2,r7
+06000944 373C                         add r3,r7
+06000946 5367                         mov.l @(28,r6),r3
+06000948 E502                         mov #2,r5
+0600094A 2539                         and r3,r5
+0600094C 6803                         mov r0,r8
+0600094E 6053                         mov r5,r0
+06000950 057D                         mov.w @(r0,r7),r5
+06000952 E900                         mov #0,r9
+06000954 2008                         tst r0,r0
+06000956 8900                         bt CTTZDoorYFlagReady
+06000958 8572                         mov.w @(4,r7),r0
+0600095A 6903                         mov r0,r9
+0600095C                      CTTZDoorYFlagReady:
+0600095C 6083                         mov r8,r0
+0600095E 4008                         shll2 r0
+06000960 512A                         mov.l @(40,r2),r1
+06000962 312C                         add r2,r1
+06000964 011E                         mov.l @(r0,r1),r1
+06000966 312C                         add r2,r1
+06000968 8515                         mov.w @(10,r1),r0
+0600096A 6893                         mov r9,r8
+0600096C 3908                         sub r0,r9
+0600096E 6083                         mov r8,r0
+06000970 8115                         mov.w r0,@(10,r1)
+06000972 8512                         mov.w @(4,r1),r0
+06000974 309C                         add r9,r0
+06000976 8112                         mov.w r0,@(4,r1)
+06000978 6A11                         mov.w @r1,r10
+0600097A 6B13                         mov r1,r11
+0600097C 7B0C                         add #12,r11
+0600097E 5C21                         mov.l @(4,r2),r12
+06000980 3C2C                         add r2,r12
+06000982                      CTTZDoorComponent:
+06000982 85B1                         mov.w @(2,r11),r0
+06000984 309C                         add r9,r0
+06000986 81B1                         mov.w r0,@(2,r11)
+06000988 85B2                         mov.w @(4,r11),r0
+0600098A 9700                         mov.w #$7FFF,r7
+0600098C 2079                         and r7,r0
+0600098E 4008                         shll2 r0
+06000990 4008                         shll2 r0
+06000992 30CC                         add r12,r0
+06000994 6703                         mov r0,r7
+06000996 6053                         mov r5,r0
+06000998 8177                         mov.w r0,@(14,r7)
+0600099A 7B08                         add #8,r11
+0600099C 4A10                         dt r10
+0600099E 8BF0                         bf CTTZDoorComponent
+060009A0 000B                         rts
+060009A2 0009                         nop
+060009A4                      CTTZSpecialInvalid:
+060009A4 000B                         rts
+060009A6 E100                         mov #0,r1
+060009A8 0000                         lits
+060009AA                      
+060009AA                      ; Codec4: exact original separable UV axes and current editable 32x32 source.
+060009AA                      ; One immutable stream per inverse-scale/V state keeps the ordinary pose cache.
+060009AA                      CTTZD8Decode:
+060009AA 6074                         mov.b @r7+,r0
+060009AC 6C0C                         extu.b r0,r12
+060009AE 6074                         mov.b @r7+,r0
+060009B0 640C                         extu.b r0,r4
+060009B2 7701                         add #1,r7
+060009B4 6075                         mov.w @r7+,r0
+060009B6 690D                         extu.w r0,r9
+060009B8 395C                         add r5,r9
+060009BA 6075                         mov.w @r7+,r0
+060009BC 6A0D                         extu.w r0,r10
+060009BE 3A5C                         add r5,r10
+060009C0 E300                         mov #0,r3
+060009C2                      CTTZD8Row:
+060009C2 6033                         mov r3,r0
+060009C4 009C                         mov.b @(r0,r9),r0
+060009C6 670C                         extu.b r0,r7
+060009C8 2CC8                         tst r12,r12
+060009CA 8900                         bt CTTZD8YReady
+060009CC E01F                         mov #31,r0
+060009CE 3078                         sub r7,r0
+060009D0 6703                         mov r0,r7
+060009D2                      CTTZD8YReady:
+060009D2 4708                         shll2 r7
+060009D4 4708                         shll2 r7
+060009D6 4700                         shll r7
+060009D8 37AC                         add r10,r7
+060009DA E200                         mov #0,r2
+060009DC                      CTTZD8Pixel:
+060009DC 6043                         mov r4,r0
+060009DE 4000                         shll r0
+060009E0 70FF                         add #-1,r0
+060009E2 3020                         cmp/eq r2,r0
+060009E4 8900                         bt CTTZD8Pad
+060009E6 6023                         mov r2,r0
+060009E8 3042                         cmp/hs r4,r0
+060009EA 8B00                         bf CTTZD8Left
+060009EC 3048                         sub r4,r0
+060009EE 7001                         add #1,r0
+060009F0                      CTTZD8Left:
+060009F0 009C                         mov.b @(r0,r9),r0
+060009F2 600C                         extu.b r0,r0
+060009F4 007C                         mov.b @(r0,r7),r0
+060009F6 A000                         bra CTTZD8Store
+060009F8 0009                         nop
+060009FA                      CTTZD8Pad:
+060009FA E000                         mov #0,r0
+060009FC                      CTTZD8Store:
+060009FC 2B00                         mov.b r0,@r11
+060009FE 7B01                         add #1,r11
+06000A00 7201                         add #1,r2
+06000A02 6043                         mov r4,r0
+06000A04 4000                         shll r0
+06000A06 3026                         cmp/hi r2,r0
+06000A08 89E8                         bt CTTZD8Pixel
+06000A0A 7301                         add #1,r3
+06000A0C 3436                         cmp/hi r3,r4
+06000A0E 89D8                         bt CTTZD8Row
+06000A10 000B                         rts
+06000A12 6983                         mov r8,r9
+06000A14                              lits
+06000A14                      
+06000A14                              org $06002000
+06002000 0000 0000 0000    +  UnitControl: dcb.l 5,0

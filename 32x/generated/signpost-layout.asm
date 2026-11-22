@@ -1,0 +1,1 @@
+SignpostPortraitStride: equ 844

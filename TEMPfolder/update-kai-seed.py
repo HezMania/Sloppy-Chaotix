@@ -1,0 +1,2 @@
+from pathlib import Path
+p=Path('_inc/Chaotix Kai.asm');s=p.read_text();a=s.index(' ; The retail boss pans');b=s.index(' move.w #6,d0',a);s=s[:a]+s[b:];s=s.replace(' ; source $BD palette belongs to the skipped pre-fight introduction.\n rts',' ; source $BD palette belongs to the skipped pre-fight introduction.\n jsr (CB_KaiSeedTerrainCamera).l\n jsr (CB_KaiDeformTerrain).l\n rts',1);p.write_text(s)

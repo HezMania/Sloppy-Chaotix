@@ -1,0 +1,5 @@
+exec((__import__('pathlib').Path.cwd()/'TEMPfolder/integrate_cttz.py').read_text().split("edit('Constants.asm'")[0])
+edit('sonic.asm',[('        move.b #2,(v_mm_menu_times+4).w','        move.b #2,(v_mm_menu_times+4).w\n        move.w #2,(v_cttz_time).w\n        move.l #$02020202,(v_cttz_menu_times).w\n        move.b #2,(v_cttz_menu_times+4).w'),('DrawChunks:\n        cmpi.b #id_MM,(v_zone).w\n        bne.s @ordinaryChunkDraw','DrawChunks:\n        cmpi.b #id_MM,(v_zone).w\n        blo.s @ordinaryChunkDraw')])
+edit('_inc/Botanic Base.asm',[('BBZSpring:\n','BBZSpring:\n        cmpi.b #id_CTZ,(v_zone).w\n        bne.s @notCTTZSpring\n        jmp (CTTZSpring).l\n@notCTTZSpring:\n')])
+edit('_inc/BBZ Zone Objects.asm',[('BBZZ_ZoneExit:\n','BBZZ_ZoneExit:\n        cmpi.b #id_CTZ,(v_zone).w\n        bne.s @notCTTZExit\n        jmp (CTTZ_Exit).l\n@notCTTZExit:\n')])
+edit('_incObj/3A Got Through Card.asm',[('zonewarning LevelOrder,8','dc.w 0,0,0,0\n        zonewarning LevelOrder,8')])

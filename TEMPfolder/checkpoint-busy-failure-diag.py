@@ -1,0 +1,2 @@
+from pathlib import Path
+p=Path('tools/test_checkpoint_32x.py');s=p.read_text();s=s.replace(" try:result=t.busy(region,act,mode,False,30,time)\n finally:"," try:result=t.busy(region,act,mode,False,30,time)\n except AssertionError:\n  print('CHECKPOINT_DIAGNOSTICS',json.dumps({**meta,'explosion_models':sorted(meta['explosion_models'])}),flush=True);raise\n finally:");compile(s,str(p),'exec');p.write_bytes(s.encode('utf-8'))

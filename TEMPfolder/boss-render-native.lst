@@ -1,0 +1,1256 @@
+00000000                             org $39F740
+0039F740 =FFFFFF8D                  v_egg_encounter: equ $FFFFFF8D
+0039F740 =FFFFF590                  v_mars_objectcount: equ $FFFFF590
+0039F740 =FFFFC800                  v_mars_objectposes: equ $FFFFC800
+0039F740 =FFFFF700                  v_screenposx: equ $FFFFF700
+0039F740 =FFFFF704                  v_screenposy: equ $FFFFF704
+0039F740 =00154DE8                  EB_Record: equ $154DE8
+0039F740 =00154E10                  EB_Dirty: equ $154E10
+0039F740 =FFFF9C80                  CB_GeometryIDs: equ $FFFF9C80
+0039F740 =FFFF9CA0                  CB_PalettePending: equ $FFFF9CA0
+0039F740 =FFFF9CB0                  CB_ResourceMode: equ $FFFF9CB0
+0039F740 =FFFF9E00                  CB_GeometryScratch: equ $FFFF9E00
+0039F740 =FFFF9D00                  CB_PaletteRAM: equ $FFFF9D00
+0039F740 =00020000                  CB_unk_9D3696: equ $20000
+0039F740 =00021000                  CB_off_9D37E4: equ $21000
+0039F740 =00022000                  CB_word_9D3C9E: equ $22000
+0039F740                             include "32x/boss-queue68k.asm"
+0039F740                            ; Shared boss source ABI: a6 points at the original 64-byte record.
+0039F740                            ; Polygon vertices travel as skipped metadata followed by one draw record.
+0039F740                            ; All coordinates are world-space and use the synchronized camera packet.
+0039F740                            CB_Queue:
+0039F740 082E 0007 0005              btst #7,5(a6)
+0039F746 6700 0000                   beq.w @done
+0039F74A 7600                        moveq #0,d3
+0039F74C 162E 0004                   move.b 4(a6),d3
+0039F750 303C 0090                   move.w #$90,d0
+0039F754 9043                        sub.w d3,d0
+0039F756 E440                        asr.w #2,d0
+0039F758 6A00                        bpl.s @positive
+0039F75A 7000                        moveq #0,d0
+0039F75C                            @positive:
+0039F75C 0C40 0007                   cmpi.w #7,d0
+0039F760 6300                        bls.s @depth
+0039F762 7007                        moveq #7,d0
+0039F764                            @depth:
+0039F764 E148                        lsl.w #8,d0
+0039F766 E748                        lsl.w #3,d0
+0039F768 3600                        move.w d0,d3
+0039F76A 4A2E 0010                   tst.b $10(a6)
+0039F76E 6600 0000                   bne.w CB_QueueCompound
+0039F772 0C2E 0002 0012              cmpi.b #2,$12(a6)
+0039F778 6700 0000                   beq.w CB_QueueRect
+0039F77C 0C2E 0003 0012              cmpi.b #3,$12(a6)
+0039F782 6700 0000                   beq.w CB_QueuePolygon
+0039F786 0C2E 0004 0012              cmpi.b #4,$12(a6)
+0039F78C 6700 0000                   beq.w CB_QueueMesh
+0039F790 0C2E 0009 0012              cmpi.b #9,$12(a6)
+0039F796 6700 0000                   beq.w CB_QueueViewport
+0039F79A 7200                        moveq #0,d1
+0039F79C 122E 0013                   move.b $13(a6),d1
+0039F7A0 7400                        moveq #0,d2
+0039F7A2 142E 0020                   move.b $20(a6),d2
+0039F7A6 6100 0000                   bsr.w CB_SourceFrame
+0039F7AA 6500                        bcs.s @done
+0039F7AC 0042 C480                   ori.w #$C480,d2
+0039F7B0 8443                        or.w d3,d2
+0039F7B2 7003                        moveq #3,d0
+0039F7B4 C02E 0021                   and.b $21(a6),d0
+0039F7B8 E148                        lsl.w #8,d0
+0039F7BA 8440                        or.w d0,d2
+0039F7BC 3F02                        move.w d2,-(sp)
+0039F7BE 383C 0100                   move.w #256,d4
+0039F7C2 3A04                        move.w d4,d5
+0039F7C4 0C2E 0001 0012              cmpi.b #1,$12(a6)
+0039F7CA 6600                        bne.s @rawScaleReady
+0039F7CC 382E 003C                   move.w $3C(a6),d4
+0039F7D0 3A2E 003E                   move.w $3E(a6),d5
+0039F7D4                            @rawScaleReady:
+0039F7D4 343C C001                   move.w #$C001,d2
+0039F7D8 4EB9 0015 4DE8              jsr (EB_Record).l
+0039F7DE 341F                        move.w (sp)+,d2
+0039F7E0 382E 0008                   move.w 8(a6),d4
+0039F7E4 3A2E 000C                   move.w $C(a6),d5
+0039F7E8 4EF9 0015 4DE8              jmp (EB_Record).l
+0039F7EE 4E75                       @done:rts
+0039F7F0                            
+0039F7F0                            CB_QueueCompound:
+0039F7F0 202E 0010                   move.l $10(a6),d0
+0039F7F4 0280 00FF FFFF              andi.l #$00FFFFFF,d0
+0039F7FA 2240                        movea.l d0,a1
+0039F7FC                            @piece:
+0039F7FC 1A19                        move.b (a1)+,d5
+0039F7FE 4885                        ext.w d5
+0039F800 1819                        move.b (a1)+,d4
+0039F802 4884                        ext.w d4
+0039F804 7400                        moveq #0,d2
+0039F806 1419                        move.b (a1)+,d2
+0039F808 7C00                        moveq #0,d6
+0039F80A 1C19                        move.b (a1)+,d6
+0039F80C 7003                        moveq #3,d0
+0039F80E C02E 0021                   and.b $21(a6),d0
+0039F812 0800 0000                   btst #0,d0
+0039F816 6700                        beq.s @x
+0039F818 4444                        neg.w d4
+0039F81A                            @x:
+0039F81A 0800 0001                   btst #1,d0
+0039F81E 6700                        beq.s @y
+0039F820 4445                        neg.w d5
+0039F822                            @y:
+0039F822 BD40                        eor.w d6,d0
+0039F824 0240 0003                   andi.w #3,d0
+0039F828 E148                        lsl.w #8,d0
+0039F82A 8440                        or.w d0,d2
+0039F82C 7200                        moveq #0,d1
+0039F82E 122E 0020                   move.b $20(a6),d1
+0039F832 3F00                        move.w d0,-(sp)
+0039F834 0242 00FF                   andi.w #$FF,d2
+0039F838 6100 0000                   bsr.w CB_SourceFrame
+0039F83C 301F                        move.w (sp)+,d0
+0039F83E 6500                        bcs.s @skipPart
+0039F840 8440                        or.w d0,d2
+0039F842 0042 C480                   ori.w #$C480,d2
+0039F846 8443                        or.w d3,d2
+0039F848 D86E 0008                   add.w 8(a6),d4
+0039F84C DA6E 000C                   add.w $C(a6),d5
+0039F850                             ; Both cockpit modes use the resident sampler, including unity scale.
+0039F850                             ; This lets its top-half pixels wait for the polygon pass.
+0039F850 3F02                        move.w d2,-(sp)
+0039F852 2F04                        move.l d4,-(sp)
+0039F854 2F05                        move.l d5,-(sp)
+0039F856 382E 003C                   move.w $3C(a6),d4
+0039F85A 3A2E 003E                   move.w $3E(a6),d5
+0039F85E 343C C001                   move.w #$C001,d2
+0039F862 4EB9 0015 4DE8              jsr (EB_Record).l
+0039F868 2A1F                        move.l (sp)+,d5
+0039F86A 281F                        move.l (sp)+,d4
+0039F86C 341F                        move.w (sp)+,d2
+0039F86E 0042 4000                   ori.w #$4000,d2
+0039F872                            @plain:
+0039F872 4EB9 0015 4DE8              jsr (EB_Record).l
+0039F878                            @skipPart:
+0039F878 4A06                        tst.b d6
+0039F87A 6A80                        bpl.s @piece
+0039F87C 4E75                        rts
+0039F87E                            
+0039F87E                            CB_QueuePolygon:
+0039F87E 7C07                        moveq #7,d6
+0039F880 CC2E 0021                   and.b $21(a6),d6
+0039F884 5246                        addq.w #1,d6
+0039F886 0C46 0003                   cmpi.w #3,d6
+0039F88A 6500 0000                   blo.w @done
+0039F88E 0C46 0006                   cmpi.w #6,d6
+0039F892 6200 0000                   bhi.w @done
+0039F896 6700 0000                   beq.w CB_QueueSix
+0039F89A 3006                        move.w d6,d0
+0039F89C E548                        lsl.w #2,d0
+0039F89E 43EE 0040                   lea $40(a6),a1
+0039F8A2 92C0                        suba.w d0,a1
+0039F8A4 3406                        move.w d6,d2
+0039F8A6 5742                        subq.w #3,d2
+0039F8A8 E14A                        lsl.w #8,d2
+0039F8AA 142E 0013                   move.b $13(a6),d2
+0039F8AE 0042 C400                   ori.w #$C400,d2
+0039F8B2 8443                        or.w d3,d2
+0039F8B4                            @fullVertices:
+0039F8B4 3006                        move.w d6,d0
+0039F8B6 E548                        lsl.w #2,d0
+0039F8B8 43EE 0040                   lea $40(a6),a1
+0039F8BC 92C0                        suba.w d0,a1
+0039F8BE 3038 F590                   move.w (v_mars_objectcount).w,d0
+0039F8C2 3E00                        move.w d0,d7
+0039F8C4 D046                        add.w d6,d0
+0039F8C6 0C40 0080                   cmpi.w #128,d0
+0039F8CA 6200 0000                   bhi.w @done
+0039F8CE 31C0 F590                   move.w d0,(v_mars_objectcount).w
+0039F8D2 3007                        move.w d7,d0
+0039F8D4 3200                        move.w d0,d1
+0039F8D6 D040                        add.w d0,d0
+0039F8D8 D041                        add.w d1,d0
+0039F8DA D040                        add.w d0,d0
+0039F8DC 45F8 C800                   lea (v_mars_objectposes).w,a2
+0039F8E0 D4C0                        adda.w d0,a2
+0039F8E2 3838 F700                   move.w (v_screenposx).w,d4
+0039F8E6 3A38 F704                   move.w (v_screenposy).w,d5
+0039F8EA                            @vertex:
+0039F8EA 3019                        move.w (a1)+,d0
+0039F8EC D044                        add.w d4,d0
+0039F8EE 34C0                        move.w d0,(a2)+
+0039F8F0 3019                        move.w (a1)+,d0
+0039F8F2 D045                        add.w d5,d0
+0039F8F4 34C0                        move.w d0,(a2)+
+0039F8F6 5346                        subq.w #1,d6
+0039F8F8 6700                        beq.s @last
+0039F8FA 34FC C001                   move.w #$C001,(a2)+
+0039F8FE 60EA                        bra.s @vertex
+0039F900                            @last:
+0039F900 3482                        move.w d2,(a2)
+0039F902 4EF9 0015 4E10              jmp (EB_Dirty).l
+0039F908 4E75                       @done:rts
+0039F90A                            
+0039F90A                            
+0039F90A                            CB_QueueViewport:
+0039F90A 382E 0038                   move.w $38(a6),d4
+0039F90E 3A2E 003C                   move.w $3C(a6),d5
+0039F912 343C C001                   move.w #$C001,d2
+0039F916 4EB9 0015 4DE8              jsr (EB_Record).l
+0039F91C 382E 003A                   move.w $3A(a6),d4
+0039F920 3A2E 003E                   move.w $3E(a6),d5
+0039F924 343C C422                   move.w #$C422,d2
+0039F928 8443                        or.w d3,d2
+0039F92A 4EF9 0015 4DE8              jmp (EB_Record).l
+0039F930                            
+0039F930                            CB_QueueRect:
+0039F930 0C78 007C F590              cmpi.w #124,(v_mars_objectcount).w
+0039F936 6200                        bhi.s @done
+0039F938 382E 0038                   move.w $38(a6),d4
+0039F93C 3A2E 003A                   move.w $3A(a6),d5
+0039F940 D878 F700                   add.w (v_screenposx).w,d4
+0039F944 DA78 F704                   add.w (v_screenposy).w,d5
+0039F948 343C C001                   move.w #$C001,d2
+0039F94C 4EB9 0015 4DE8              jsr (EB_Record).l
+0039F952 382E 003C                   move.w $3C(a6),d4
+0039F956 D878 F700                   add.w (v_screenposx).w,d4
+0039F95A 4EB9 0015 4DE8              jsr (EB_Record).l
+0039F960 3A2E 003E                   move.w $3E(a6),d5
+0039F964 DA78 F704                   add.w (v_screenposy).w,d5
+0039F968 4EB9 0015 4DE8              jsr (EB_Record).l
+0039F96E 382E 0038                   move.w $38(a6),d4
+0039F972 D878 F700                   add.w (v_screenposx).w,d4
+0039F976 7400                        moveq #0,d2
+0039F978 142E 0013                   move.b $13(a6),d2
+0039F97C 0042 C500                   ori.w #$C500,d2
+0039F980 8443                        or.w d3,d2
+0039F982 4EF9 0015 4DE8              jmp (EB_Record).l
+0039F988                            @done:
+0039F988 4E75                        rts
+0039F98A                            
+0039F98A                            CB_QueueSix:
+0039F98A                             ; Preserve the original polygon while reserving subtype3 for 3D meshes.
+0039F98A 48E7 FFF0                   movem.l d0-d7/a0-a3,-(sp)
+0039F98E 0C78 0078 F590              cmpi.w #120,(v_mars_objectcount).w
+0039F994 6200                        bhi.s @done
+0039F996 47FA 0000                   lea @offsets(pc),a3
+0039F99A 7C07                        moveq #7,d6
+0039F99C                            @vertex:
+0039F99C 301B                        move.w (a3)+,d0
+0039F99E 3836 0000                   move.w (a6,d0.w),d4
+0039F9A2 3A36 0002                   move.w 2(a6,d0.w),d5
+0039F9A6 D878 F700                   add.w (v_screenposx).w,d4
+0039F9AA DA78 F704                   add.w (v_screenposy).w,d5
+0039F9AE 343C C001                   move.w #$C001,d2
+0039F9B2 3006                        move.w d6,d0
+0039F9B4 0240 0003                   andi.w #3,d0
+0039F9B8 6600                        bne.s @record
+0039F9BA 7400                        moveq #0,d2
+0039F9BC 142E 0013                   move.b $13(a6),d2
+0039F9C0 0042 C500                   ori.w #$C500,d2
+0039F9C4 8443                        or.w d3,d2
+0039F9C6                            @record:
+0039F9C6 4EB9 0015 4DE8              jsr (EB_Record).l
+0039F9CC 51CE FFCE                   dbf d6,@vertex
+0039F9D0                            @done:
+0039F9D0 4CDF 0FFF                   movem.l (sp)+,d0-d7/a0-a3
+0039F9D4 4E75                        rts
+0039F9D6 0028 002C 0030 0034 0028+  @offsets: dc.w $28,$2C,$30,$34,$28,$34,$38,$3C
+0039F9E6                            
+0039F9E6                            CB_QueueMesh:
+0039F9E6 6000 0000                   bra.w CB_ProjectMesh
+0039F9EA                            
+0039F9EA                            CB_ProjectMesh:
+0039F9EA 7000                        moveq #0,d0
+0039F9EC 102E 0036                   move.b $36(a6),d0
+0039F9F0 0C40 001F                   cmpi.w #31,d0
+0039F9F4 6200                        bhi.s @missing
+0039F9F6 47F8 9C80                   lea (CB_GeometryIDs).w,a3
+0039F9FA 1033 0000                   move.b (a3,d0.w),d0
+0039F9FE 6700                        beq.s @missing
+0039FA00 5300                        subq.b #1,d0
+0039FA02 382E 0037                   move.w $37(a6),d4
+0039FA06 7A00                        moveq #0,d5
+0039FA08 1A2E 0039                   move.b $39(a6),d5
+0039FA0C E14D                        lsl.w #8,d5
+0039FA0E 1A00                        move.b d0,d5
+0039FA10 343C C001                   move.w #$C001,d2
+0039FA14 4EB9 0015 4DE8              jsr (EB_Record).l
+0039FA1A 7400                        moveq #0,d2
+0039FA1C 142E 0020                   move.b $20(a6),d2
+0039FA20 0042 C700                   ori.w #$C700,d2
+0039FA24 8443                        or.w d3,d2
+0039FA26 382E 0008                   move.w 8(a6),d4
+0039FA2A 3A2E 000C                   move.w $C(a6),d5
+0039FA2E 4EF9 0015 4DE8              jmp (EB_Record).l
+0039FA34                            @missing:
+0039FA34 4E75                        rts
+0039FA36                            
+0039FA36                            CB_AllocateGeometry:
+0039FA36                             ; Source loaders expand immutable XY records with zero Z. Preserve the
+0039FA36                             ; original source pointer's resident catalog identity, then provide scratch
+0039FA36                             ; for their unchanged native writes. Projection remains on the SH2.
+0039FA36 48E7 F070                   movem.l d0-d3/a1-a3,-(sp)
+0039FA3A 3600                        move.w d0,d3
+0039FA3C E04B                        lsr.w #8,d3
+0039FA3E 0243 001F                   andi.w #31,d3
+0039FA42 0C38 0005 FF8D              cmpi.b #5,(v_egg_encounter).w
+0039FA48 6600                        bne.s @final
+0039FA4A 45F9 0000 0000              lea (CB_CTTZMeshSources).l,a2
+0039FA50 740C                        moveq #12,d2
+0039FA52 6000                        bra.s @lookup
+0039FA54                            @final:
+0039FA54 43ED 0002                   lea 2(a5),a1
+0039FA58 D2D1                        adda.w (a1),a1
+0039FA5A 45F9 0000 0000              lea (CB_FinalMeshSources).l,a2
+0039FA60 7404                        moveq #4,d2
+0039FA62                            @lookup:
+0039FA62 7201                        moveq #1,d1
+0039FA64                            @find:
+0039FA64 B3DA                        cmpa.l (a2)+,a1
+0039FA66 6700                        beq.s @found
+0039FA68 5201                        addq.b #1,d1
+0039FA6A 51CA FFF8                   dbf d2,@find
+0039FA6E 7200                        moveq #0,d1
+0039FA70                            @found:
+0039FA70 47F8 9C80                   lea (CB_GeometryIDs).w,a3
+0039FA74 1781 3000                   move.b d1,(a3,d3.w)
+0039FA78 4CDF 0E0F                   movem.l (sp)+,d0-d3/a1-a3
+0039FA7C 41F8 9E00                   lea (CB_GeometryScratch).w,a0
+0039FA80 4E75                        rts
+0039FA82                            
+0039FA82                            CB_SourceFrame:
+0039FA82                             ; d1=original bank, d2=frame. Carry means absent; d3/depth and a1 preserved.
+0039FA82 7000                        moveq #0,d0
+0039FA84 1038 FF8D                   move.b (v_egg_encounter).w,d0
+0039FA88 5540                        subq.w #2,d0
+0039FA8A 0C40 0005                   cmpi.w #5,d0
+0039FA8E 6200                        bhi.s @missing
+0039FA90 E548                        lsl.w #2,d0
+0039FA92 47F9 0000 0000              lea (CB_FrameMaps).l,a3
+0039FA98 2673 0000                   movea.l (a3,d0.w),a3
+0039FA9C 0C41 007F                   cmpi.w #127,d1
+0039FAA0 6200                        bhi.s @missing
+0039FAA2 E549                        lsl.w #2,d1
+0039FAA4 D6C1                        adda.w d1,a3
+0039FAA6 3013                        move.w (a3),d0
+0039FAA8 6B00                        bmi.s @missing
+0039FAAA B46B 0002                   cmp.w 2(a3),d2
+0039FAAE 6400                        bhs.s @missing
+0039FAB0 0C41 0064                   cmpi.w #100,d1 ; Original bank25, after multiplying bank by four.
+0039FAB4 6600                        bne.s @baseReady
+0039FAB6 4A38 9CB0                   tst.b (CB_ResourceMode).w
+0039FABA 6700                        beq.s @baseReady
+0039FABC 303C 0000                   move.w #CB_Final25Alternate,d0
+0039FAC0                            @baseReady:
+0039FAC0 D440                        add.w d0,d2
+0039FAC2 023C 00FE                   andi #$FE,ccr
+0039FAC6 4E75                        rts
+0039FAC8                            @missing:
+0039FAC8 003C 0001                   ori #1,ccr
+0039FACC 4E75                        rts
+0039FACE                            
+0039FACE                            CB_LoadResources:
+0039FACE                             ; Original decompressed bank pixels are already resident at encounter entry.
+0039FACE 4E75                        rts
+0039FAD0                            
+0039FAD0                            CB_SourceCommand7:
+0039FAD0 0C40 1961                   cmpi.w #$1961,d0
+0039FAD4 6600                        bne.s @done
+0039FAD6 11FC 0001 9CB0              move.b #1,(CB_ResourceMode).w
+0039FADC                            @done:
+0039FADC 4E75                        rts
+0039FADE                            
+0039FADE                            CB_ResetPalette:
+0039FADE 48E7 C060                   movem.l d0-d1/a1-a2,-(sp)
+0039FAE2 7200                        moveq #0,d1
+0039FAE4 1238 FF8D                   move.b (v_egg_encounter).w,d1
+0039FAE8 5541                        subq.w #2,d1
+0039FAEA E549                        lsl.w #2,d1
+0039FAEC 45F9 0000 0000              lea (CB_InitialPalettes).l,a2
+0039FAF2 2472 1000                   movea.l (a2,d1.w),a2
+0039FAF6 43F8 9D00                   lea (CB_PaletteRAM).w,a1
+0039FAFA 703F                        moveq #63,d0
+0039FAFC 22DA                       @clear: move.l (a2)+,(a1)+
+0039FAFE 51C8 FFFC                   dbf d0,@clear
+0039FB02 43F8 9C80                   lea (CB_GeometryIDs).w,a1
+0039FB06 700B                        moveq #11,d0
+0039FB08                            @clearGeometry:
+0039FB08 4299                        clr.l (a1)+
+0039FB0A 51C8 FFFC                   dbf d0,@clearGeometry
+0039FB0E 4238 9CB0                   clr.b (CB_ResourceMode).w
+0039FB12 4CDF 0603                   movem.l (sp)+,d0-d1/a1-a2
+0039FB16 4E75                        rts
+0039FB18                            
+0039FB18                            CB_LoadPalette:
+0039FB18                            CB_QueuePalette:
+0039FB18 48E7 FFF0                   movem.l d0-d7/a0-a3,-(sp)
+0039FB1C 3800                        move.w d0,d4
+0039FB1E 3C01                        move.w d1,d6
+0039FB20 47F8 9D00                   lea (CB_PaletteRAM).w,a3
+0039FB24                            @color:
+0039FB24 3A18                        move.w (a0)+,d5
+0039FB26 0045 8000                   ori.w #$8000,d5
+0039FB2A 0C44 0080                   cmpi.w #128,d4
+0039FB2E 6400                        bhs.s @next
+0039FB30 3004                        move.w d4,d0
+0039FB32 D040                        add.w d0,d0
+0039FB34 BA73 0000                   cmp.w (a3,d0.w),d5
+0039FB38 6700                        beq.s @next
+0039FB3A 3785 0000                   move.w d5,(a3,d0.w)
+0039FB3E 45F8 9CA0                   lea (CB_PalettePending).w,a2
+0039FB42 3004                        move.w d4,d0
+0039FB44 E648                        lsr.w #3,d0
+0039FB46 3204                        move.w d4,d1
+0039FB48 0241 0007                   andi.w #7,d1
+0039FB4C 03F2 0000                   bset d1,(a2,d0.w)
+0039FB50                            @next:
+0039FB50 5244                        addq.w #1,d4
+0039FB52 51CE FFD0                   dbf d6,@color
+0039FB56 4CDF 0FFF                   movem.l (sp)+,d0-d7/a0-a3
+0039FB5A                            
+0039FB5A                            CB_FlushPalette:
+0039FB5A 48E7 FFF0                   movem.l d0-d7/a0-a3,-(sp)
+0039FB5E 41F8 9CA0                   lea (CB_PalettePending).w,a0
+0039FB62 2010                        move.l (a0),d0
+0039FB64 80A8 0004                   or.l 4(a0),d0
+0039FB68 80A8 0008                   or.l 8(a0),d0
+0039FB6C 80A8 000C                   or.l 12(a0),d0
+0039FB70 6700                        beq.s @done
+0039FB72 47F8 9D00                   lea (CB_PaletteRAM).w,a3
+0039FB76 7800                        moveq #0,d4
+0039FB78                            @pending:
+0039FB78 3004                        move.w d4,d0
+0039FB7A E648                        lsr.w #3,d0
+0039FB7C 3204                        move.w d4,d1
+0039FB7E 0241 0007                   andi.w #7,d1
+0039FB82 0330 0000                   btst d1,(a0,d0.w)
+0039FB86 6700                        beq.s @next
+0039FB88 0C78 0080 F590              cmpi.w #128,(v_mars_objectcount).w
+0039FB8E 6400                        bhs.s @done
+0039FB90 03B0 0000                   bclr d1,(a0,d0.w)
+0039FB94 3004                        move.w d4,d0
+0039FB96 D040                        add.w d0,d0
+0039FB98 3A33 0000                   move.w (a3,d0.w),d5
+0039FB9C 343C C021                   move.w #$C021,d2
+0039FBA0 4EB9 0015 4DE8              jsr (EB_Record).l
+0039FBA6                            @next:
+0039FBA6 5244                        addq.w #1,d4
+0039FBA8 0C44 0080                   cmpi.w #128,d4
+0039FBAC 65CA                        blo.s @pending
+0039FBAE                            @done:
+0039FBAE 4CDF 0FFF                   movem.l (sp)+,d0-d7/a0-a3
+0039FBB2 4E75                        rts
+0039FBB4                            
+0039FBB4                            CB_QueueColor:
+0039FBB4                             ; Original single-color ABI: d0=source palette index, d1=RGB555.
+0039FBB4 48E7 E080                   movem.l d0-d2/a0,-(sp)
+0039FBB8 3F01                        move.w d1,-(sp)
+0039FBBA 204F                        movea.l sp,a0
+0039FBBC 7200                        moveq #0,d1
+0039FBBE 6100 FF58                   bsr.w CB_QueuePalette
+0039FBC2 544F                        addq.w #2,sp
+0039FBC4 4CDF 0107                   movem.l (sp)+,d0-d2/a0
+0039FBC8 4E75                        rts
+0039FBCA                            
+0039FBCA                            CB_FadeToBlack:
+0039FBCA                             ; Retail helper's only boss call fades source entries0..128 one RGB555
+0039FBCA                             ; step. Use the cached source palette; no per-frame cartridge reads.
+0039FBCA 48E7 FFF0                   movem.l d0-d7/a0-a3,-(sp)
+0039FBCE 47F8 9D00                   lea (CB_PaletteRAM).w,a3
+0039FBD2 41F8 9CA0                   lea (CB_PalettePending).w,a0
+0039FBD6 7C00                        moveq #0,d6
+0039FBD8                            @color:
+0039FBD8 3213                        move.w (a3),d1
+0039FBDA 3401                        move.w d1,d2
+0039FBDC 3601                        move.w d1,d3
+0039FBDE 3801                        move.w d1,d4
+0039FBE0 0241 8000                   andi.w #$8000,d1
+0039FBE4 0242 7C00                   andi.w #$7C00,d2
+0039FBE8 6700                        beq.s @green
+0039FBEA 0442 0400                   subi.w #$400,d2
+0039FBEE                            @green:
+0039FBEE 0243 03E0                   andi.w #$3E0,d3
+0039FBF2 6700                        beq.s @red
+0039FBF4 0443 0020                   subi.w #$20,d3
+0039FBF8                            @red:
+0039FBF8 0244 001F                   andi.w #$1F,d4
+0039FBFC 6700                        beq.s @set
+0039FBFE 5344                        subq.w #1,d4
+0039FC00                            @set:
+0039FC00 8242                        or.w d2,d1
+0039FC02 8243                        or.w d3,d1
+0039FC04 8244                        or.w d4,d1
+0039FC06 B253                        cmp.w (a3),d1
+0039FC08 6700                        beq.s @next
+0039FC0A 3681                        move.w d1,(a3)
+0039FC0C 3006                        move.w d6,d0
+0039FC0E E648                        lsr.w #3,d0
+0039FC10 3406                        move.w d6,d2
+0039FC12 0242 0007                   andi.w #7,d2
+0039FC16 05F0 0000                   bset d2,(a0,d0.w)
+0039FC1A                            @next:
+0039FC1A 544B                        addq.w #2,a3
+0039FC1C 5246                        addq.w #1,d6
+0039FC1E 0C46 0080                   cmpi.w #128,d6
+0039FC22 65B4                        blo.s @color
+0039FC24 4CDF 0FFF                   movem.l (sp)+,d0-d7/a0-a3
+0039FC28 6000 FF30                   bra.w CB_FlushPalette
+0039FC2C                            
+0039FC2C                            
+0039FC2C                             include "32x/generated/boss-frame-maps.asm"
+0039FC2C 0000 0000 0000 0000 0000+  CB_FrameMaps: dc.l CB_BBZFrameMap,CB_SSZFrameMap,CB_AAFrameMap,CB_CTTZFrameMap,CB_FinalFrameMap,CB_FinalFrameMap
+0039FC44                            CB_BBZFrameMap:
+0039FC44 FFFF 0000                   dc.w -1,0
+0039FC48 FFFF 0000                   dc.w -1,0
+0039FC4C FFFF 0000                   dc.w -1,0
+0039FC50 FFFF 0000                   dc.w -1,0
+0039FC54 FFFF 0000                   dc.w -1,0
+0039FC58 FFFF 0000                   dc.w -1,0
+0039FC5C FFFF 0000                   dc.w -1,0
+0039FC60 FFFF 0000                   dc.w -1,0
+0039FC64 FFFF 0000                   dc.w -1,0
+0039FC68 FFFF 0000                   dc.w -1,0
+0039FC6C FFFF 0000                   dc.w -1,0
+0039FC70 FFFF 0000                   dc.w -1,0
+0039FC74 FFFF 0000                   dc.w -1,0
+0039FC78 FFFF 0000                   dc.w -1,0
+0039FC7C FFFF 0000                   dc.w -1,0
+0039FC80 FFFF 0000                   dc.w -1,0
+0039FC84 FFFF 0000                   dc.w -1,0
+0039FC88 FFFF 0000                   dc.w -1,0
+0039FC8C FFFF 0000                   dc.w -1,0
+0039FC90 FFFF 0000                   dc.w -1,0
+0039FC94 FFFF 0000                   dc.w -1,0
+0039FC98 FFFF 0000                   dc.w -1,0
+0039FC9C FFFF 0000                   dc.w -1,0
+0039FCA0 FFFF 0000                   dc.w -1,0
+0039FCA4 0000 0030                   dc.w 0,48
+0039FCA8 FFFF 0000                   dc.w -1,0
+0039FCAC FFFF 0000                   dc.w -1,0
+0039FCB0 FFFF 0000                   dc.w -1,0
+0039FCB4 FFFF 0000                   dc.w -1,0
+0039FCB8 FFFF 0000                   dc.w -1,0
+0039FCBC FFFF 0000                   dc.w -1,0
+0039FCC0 FFFF 0000                   dc.w -1,0
+0039FCC4 FFFF 0000                   dc.w -1,0
+0039FCC8 FFFF 0000                   dc.w -1,0
+0039FCCC FFFF 0000                   dc.w -1,0
+0039FCD0 FFFF 0000                   dc.w -1,0
+0039FCD4 FFFF 0000                   dc.w -1,0
+0039FCD8 FFFF 0000                   dc.w -1,0
+0039FCDC FFFF 0000                   dc.w -1,0
+0039FCE0 FFFF 0000                   dc.w -1,0
+0039FCE4 FFFF 0000                   dc.w -1,0
+0039FCE8 FFFF 0000                   dc.w -1,0
+0039FCEC FFFF 0000                   dc.w -1,0
+0039FCF0 FFFF 0000                   dc.w -1,0
+0039FCF4 FFFF 0000                   dc.w -1,0
+0039FCF8 FFFF 0000                   dc.w -1,0
+0039FCFC FFFF 0000                   dc.w -1,0
+0039FD00 FFFF 0000                   dc.w -1,0
+0039FD04 FFFF 0000                   dc.w -1,0
+0039FD08 FFFF 0000                   dc.w -1,0
+0039FD0C FFFF 0000                   dc.w -1,0
+0039FD10 FFFF 0000                   dc.w -1,0
+0039FD14 FFFF 0000                   dc.w -1,0
+0039FD18 FFFF 0000                   dc.w -1,0
+0039FD1C FFFF 0000                   dc.w -1,0
+0039FD20 FFFF 0000                   dc.w -1,0
+0039FD24 FFFF 0000                   dc.w -1,0
+0039FD28 FFFF 0000                   dc.w -1,0
+0039FD2C FFFF 0000                   dc.w -1,0
+0039FD30 FFFF 0000                   dc.w -1,0
+0039FD34 FFFF 0000                   dc.w -1,0
+0039FD38 FFFF 0000                   dc.w -1,0
+0039FD3C FFFF 0000                   dc.w -1,0
+0039FD40 FFFF 0000                   dc.w -1,0
+0039FD44 FFFF 0000                   dc.w -1,0
+0039FD48 FFFF 0000                   dc.w -1,0
+0039FD4C FFFF 0000                   dc.w -1,0
+0039FD50 FFFF 0000                   dc.w -1,0
+0039FD54 FFFF 0000                   dc.w -1,0
+0039FD58 FFFF 0000                   dc.w -1,0
+0039FD5C FFFF 0000                   dc.w -1,0
+0039FD60 FFFF 0000                   dc.w -1,0
+0039FD64 FFFF 0000                   dc.w -1,0
+0039FD68 FFFF 0000                   dc.w -1,0
+0039FD6C FFFF 0000                   dc.w -1,0
+0039FD70 FFFF 0000                   dc.w -1,0
+0039FD74 FFFF 0000                   dc.w -1,0
+0039FD78 FFFF 0000                   dc.w -1,0
+0039FD7C FFFF 0000                   dc.w -1,0
+0039FD80 FFFF 0000                   dc.w -1,0
+0039FD84 FFFF 0000                   dc.w -1,0
+0039FD88 FFFF 0000                   dc.w -1,0
+0039FD8C FFFF 0000                   dc.w -1,0
+0039FD90 FFFF 0000                   dc.w -1,0
+0039FD94 FFFF 0000                   dc.w -1,0
+0039FD98 FFFF 0000                   dc.w -1,0
+0039FD9C FFFF 0000                   dc.w -1,0
+0039FDA0 FFFF 0000                   dc.w -1,0
+0039FDA4 FFFF 0000                   dc.w -1,0
+0039FDA8 FFFF 0000                   dc.w -1,0
+0039FDAC FFFF 0000                   dc.w -1,0
+0039FDB0 FFFF 0000                   dc.w -1,0
+0039FDB4 FFFF 0000                   dc.w -1,0
+0039FDB8 FFFF 0000                   dc.w -1,0
+0039FDBC FFFF 0000                   dc.w -1,0
+0039FDC0 FFFF 0000                   dc.w -1,0
+0039FDC4 FFFF 0000                   dc.w -1,0
+0039FDC8 FFFF 0000                   dc.w -1,0
+0039FDCC FFFF 0000                   dc.w -1,0
+0039FDD0 FFFF 0000                   dc.w -1,0
+0039FDD4 FFFF 0000                   dc.w -1,0
+0039FDD8 FFFF 0000                   dc.w -1,0
+0039FDDC FFFF 0000                   dc.w -1,0
+0039FDE0 FFFF 0000                   dc.w -1,0
+0039FDE4 FFFF 0000                   dc.w -1,0
+0039FDE8 FFFF 0000                   dc.w -1,0
+0039FDEC 0030 0003                   dc.w 48,3
+0039FDF0 FFFF 0000                   dc.w -1,0
+0039FDF4 FFFF 0000                   dc.w -1,0
+0039FDF8 FFFF 0000                   dc.w -1,0
+0039FDFC FFFF 0000                   dc.w -1,0
+0039FE00 FFFF 0000                   dc.w -1,0
+0039FE04 FFFF 0000                   dc.w -1,0
+0039FE08 FFFF 0000                   dc.w -1,0
+0039FE0C FFFF 0000                   dc.w -1,0
+0039FE10 FFFF 0000                   dc.w -1,0
+0039FE14 FFFF 0000                   dc.w -1,0
+0039FE18 FFFF 0000                   dc.w -1,0
+0039FE1C FFFF 0000                   dc.w -1,0
+0039FE20 FFFF 0000                   dc.w -1,0
+0039FE24 FFFF 0000                   dc.w -1,0
+0039FE28 FFFF 0000                   dc.w -1,0
+0039FE2C FFFF 0000                   dc.w -1,0
+0039FE30 FFFF 0000                   dc.w -1,0
+0039FE34 FFFF 0000                   dc.w -1,0
+0039FE38 FFFF 0000                   dc.w -1,0
+0039FE3C FFFF 0000                   dc.w -1,0
+0039FE40 FFFF 0000                   dc.w -1,0
+0039FE44                            CB_SSZFrameMap:
+0039FE44 FFFF 0000                   dc.w -1,0
+0039FE48 FFFF 0000                   dc.w -1,0
+0039FE4C FFFF 0000                   dc.w -1,0
+0039FE50 FFFF 0000                   dc.w -1,0
+0039FE54 FFFF 0000                   dc.w -1,0
+0039FE58 FFFF 0000                   dc.w -1,0
+0039FE5C FFFF 0000                   dc.w -1,0
+0039FE60 FFFF 0000                   dc.w -1,0
+0039FE64 FFFF 0000                   dc.w -1,0
+0039FE68 FFFF 0000                   dc.w -1,0
+0039FE6C FFFF 0000                   dc.w -1,0
+0039FE70 FFFF 0000                   dc.w -1,0
+0039FE74 FFFF 0000                   dc.w -1,0
+0039FE78 FFFF 0000                   dc.w -1,0
+0039FE7C FFFF 0000                   dc.w -1,0
+0039FE80 FFFF 0000                   dc.w -1,0
+0039FE84 FFFF 0000                   dc.w -1,0
+0039FE88 FFFF 0000                   dc.w -1,0
+0039FE8C FFFF 0000                   dc.w -1,0
+0039FE90 FFFF 0000                   dc.w -1,0
+0039FE94 FFFF 0000                   dc.w -1,0
+0039FE98 FFFF 0000                   dc.w -1,0
+0039FE9C FFFF 0000                   dc.w -1,0
+0039FEA0 FFFF 0000                   dc.w -1,0
+0039FEA4 FFFF 0000                   dc.w -1,0
+0039FEA8 FFFF 0000                   dc.w -1,0
+0039FEAC FFFF 0000                   dc.w -1,0
+0039FEB0 FFFF 0000                   dc.w -1,0
+0039FEB4 FFFF 0000                   dc.w -1,0
+0039FEB8 FFFF 0000                   dc.w -1,0
+0039FEBC FFFF 0000                   dc.w -1,0
+0039FEC0 FFFF 0000                   dc.w -1,0
+0039FEC4 FFFF 0000                   dc.w -1,0
+0039FEC8 FFFF 0000                   dc.w -1,0
+0039FECC FFFF 0000                   dc.w -1,0
+0039FED0 FFFF 0000                   dc.w -1,0
+0039FED4 FFFF 0000                   dc.w -1,0
+0039FED8 FFFF 0000                   dc.w -1,0
+0039FEDC FFFF 0000                   dc.w -1,0
+0039FEE0 FFFF 0000                   dc.w -1,0
+0039FEE4 FFFF 0000                   dc.w -1,0
+0039FEE8 FFFF 0000                   dc.w -1,0
+0039FEEC FFFF 0000                   dc.w -1,0
+0039FEF0 FFFF 0000                   dc.w -1,0
+0039FEF4 FFFF 0000                   dc.w -1,0
+0039FEF8 FFFF 0000                   dc.w -1,0
+0039FEFC FFFF 0000                   dc.w -1,0
+0039FF00 FFFF 0000                   dc.w -1,0
+0039FF04 FFFF 0000                   dc.w -1,0
+0039FF08 FFFF 0000                   dc.w -1,0
+0039FF0C FFFF 0000                   dc.w -1,0
+0039FF10 FFFF 0000                   dc.w -1,0
+0039FF14 FFFF 0000                   dc.w -1,0
+0039FF18 FFFF 0000                   dc.w -1,0
+0039FF1C FFFF 0000                   dc.w -1,0
+0039FF20 FFFF 0000                   dc.w -1,0
+0039FF24 FFFF 0000                   dc.w -1,0
+0039FF28 FFFF 0000                   dc.w -1,0
+0039FF2C FFFF 0000                   dc.w -1,0
+0039FF30 FFFF 0000                   dc.w -1,0
+0039FF34 FFFF 0000                   dc.w -1,0
+0039FF38 FFFF 0000                   dc.w -1,0
+0039FF3C FFFF 0000                   dc.w -1,0
+0039FF40 FFFF 0000                   dc.w -1,0
+0039FF44 FFFF 0000                   dc.w -1,0
+0039FF48 FFFF 0000                   dc.w -1,0
+0039FF4C FFFF 0000                   dc.w -1,0
+0039FF50 FFFF 0000                   dc.w -1,0
+0039FF54 FFFF 0000                   dc.w -1,0
+0039FF58 FFFF 0000                   dc.w -1,0
+0039FF5C FFFF 0000                   dc.w -1,0
+0039FF60 FFFF 0000                   dc.w -1,0
+0039FF64 FFFF 0000                   dc.w -1,0
+0039FF68 FFFF 0000                   dc.w -1,0
+0039FF6C FFFF 0000                   dc.w -1,0
+0039FF70 FFFF 0000                   dc.w -1,0
+0039FF74 FFFF 0000                   dc.w -1,0
+0039FF78 FFFF 0000                   dc.w -1,0
+0039FF7C FFFF 0000                   dc.w -1,0
+0039FF80 FFFF 0000                   dc.w -1,0
+0039FF84 FFFF 0000                   dc.w -1,0
+0039FF88 FFFF 0000                   dc.w -1,0
+0039FF8C FFFF 0000                   dc.w -1,0
+0039FF90 FFFF 0000                   dc.w -1,0
+0039FF94 FFFF 0000                   dc.w -1,0
+0039FF98 FFFF 0000                   dc.w -1,0
+0039FF9C 0000 0024                   dc.w 0,36
+0039FFA0 0024 0002                   dc.w 36,2
+0039FFA4 FFFF 0000                   dc.w -1,0
+0039FFA8 FFFF 0000                   dc.w -1,0
+0039FFAC FFFF 0000                   dc.w -1,0
+0039FFB0 FFFF 0000                   dc.w -1,0
+0039FFB4 FFFF 0000                   dc.w -1,0
+0039FFB8 FFFF 0000                   dc.w -1,0
+0039FFBC FFFF 0000                   dc.w -1,0
+0039FFC0 FFFF 0000                   dc.w -1,0
+0039FFC4 FFFF 0000                   dc.w -1,0
+0039FFC8 FFFF 0000                   dc.w -1,0
+0039FFCC FFFF 0000                   dc.w -1,0
+0039FFD0 FFFF 0000                   dc.w -1,0
+0039FFD4 FFFF 0000                   dc.w -1,0
+0039FFD8 FFFF 0000                   dc.w -1,0
+0039FFDC FFFF 0000                   dc.w -1,0
+0039FFE0 FFFF 0000                   dc.w -1,0
+0039FFE4 FFFF 0000                   dc.w -1,0
+0039FFE8 FFFF 0000                   dc.w -1,0
+0039FFEC FFFF 0000                   dc.w -1,0
+0039FFF0 FFFF 0000                   dc.w -1,0
+0039FFF4 FFFF 0000                   dc.w -1,0
+0039FFF8 FFFF 0000                   dc.w -1,0
+0039FFFC FFFF 0000                   dc.w -1,0
+003A0000 FFFF 0000                   dc.w -1,0
+003A0004 FFFF 0000                   dc.w -1,0
+003A0008 FFFF 0000                   dc.w -1,0
+003A000C FFFF 0000                   dc.w -1,0
+003A0010 FFFF 0000                   dc.w -1,0
+003A0014 FFFF 0000                   dc.w -1,0
+003A0018 FFFF 0000                   dc.w -1,0
+003A001C FFFF 0000                   dc.w -1,0
+003A0020 FFFF 0000                   dc.w -1,0
+003A0024 FFFF 0000                   dc.w -1,0
+003A0028 FFFF 0000                   dc.w -1,0
+003A002C FFFF 0000                   dc.w -1,0
+003A0030 FFFF 0000                   dc.w -1,0
+003A0034 FFFF 0000                   dc.w -1,0
+003A0038 FFFF 0000                   dc.w -1,0
+003A003C FFFF 0000                   dc.w -1,0
+003A0040 FFFF 0000                   dc.w -1,0
+003A0044                            CB_AAFrameMap:
+003A0044 FFFF 0000                   dc.w -1,0
+003A0048 FFFF 0000                   dc.w -1,0
+003A004C FFFF 0000                   dc.w -1,0
+003A0050 FFFF 0000                   dc.w -1,0
+003A0054 FFFF 0000                   dc.w -1,0
+003A0058 FFFF 0000                   dc.w -1,0
+003A005C FFFF 0000                   dc.w -1,0
+003A0060 FFFF 0000                   dc.w -1,0
+003A0064 FFFF 0000                   dc.w -1,0
+003A0068 FFFF 0000                   dc.w -1,0
+003A006C FFFF 0000                   dc.w -1,0
+003A0070 FFFF 0000                   dc.w -1,0
+003A0074 FFFF 0000                   dc.w -1,0
+003A0078 FFFF 0000                   dc.w -1,0
+003A007C FFFF 0000                   dc.w -1,0
+003A0080 FFFF 0000                   dc.w -1,0
+003A0084 FFFF 0000                   dc.w -1,0
+003A0088 FFFF 0000                   dc.w -1,0
+003A008C FFFF 0000                   dc.w -1,0
+003A0090 FFFF 0000                   dc.w -1,0
+003A0094 FFFF 0000                   dc.w -1,0
+003A0098 FFFF 0000                   dc.w -1,0
+003A009C FFFF 0000                   dc.w -1,0
+003A00A0 FFFF 0000                   dc.w -1,0
+003A00A4 FFFF 0000                   dc.w -1,0
+003A00A8 FFFF 0000                   dc.w -1,0
+003A00AC FFFF 0000                   dc.w -1,0
+003A00B0 FFFF 0000                   dc.w -1,0
+003A00B4 FFFF 0000                   dc.w -1,0
+003A00B8 FFFF 0000                   dc.w -1,0
+003A00BC FFFF 0000                   dc.w -1,0
+003A00C0 FFFF 0000                   dc.w -1,0
+003A00C4 FFFF 0000                   dc.w -1,0
+003A00C8 FFFF 0000                   dc.w -1,0
+003A00CC FFFF 0000                   dc.w -1,0
+003A00D0 FFFF 0000                   dc.w -1,0
+003A00D4 FFFF 0000                   dc.w -1,0
+003A00D8 FFFF 0000                   dc.w -1,0
+003A00DC FFFF 0000                   dc.w -1,0
+003A00E0 FFFF 0000                   dc.w -1,0
+003A00E4 FFFF 0000                   dc.w -1,0
+003A00E8 FFFF 0000                   dc.w -1,0
+003A00EC FFFF 0000                   dc.w -1,0
+003A00F0 FFFF 0000                   dc.w -1,0
+003A00F4 FFFF 0000                   dc.w -1,0
+003A00F8 FFFF 0000                   dc.w -1,0
+003A00FC FFFF 0000                   dc.w -1,0
+003A0100 FFFF 0000                   dc.w -1,0
+003A0104 FFFF 0000                   dc.w -1,0
+003A0108 FFFF 0000                   dc.w -1,0
+003A010C FFFF 0000                   dc.w -1,0
+003A0110 FFFF 0000                   dc.w -1,0
+003A0114 FFFF 0000                   dc.w -1,0
+003A0118 FFFF 0000                   dc.w -1,0
+003A011C 0000 0006                   dc.w 0,6
+003A0120 FFFF 0000                   dc.w -1,0
+003A0124 FFFF 0000                   dc.w -1,0
+003A0128 FFFF 0000                   dc.w -1,0
+003A012C FFFF 0000                   dc.w -1,0
+003A0130 FFFF 0000                   dc.w -1,0
+003A0134 FFFF 0000                   dc.w -1,0
+003A0138 FFFF 0000                   dc.w -1,0
+003A013C FFFF 0000                   dc.w -1,0
+003A0140 FFFF 0000                   dc.w -1,0
+003A0144 FFFF 0000                   dc.w -1,0
+003A0148 FFFF 0000                   dc.w -1,0
+003A014C FFFF 0000                   dc.w -1,0
+003A0150 FFFF 0000                   dc.w -1,0
+003A0154 FFFF 0000                   dc.w -1,0
+003A0158 FFFF 0000                   dc.w -1,0
+003A015C FFFF 0000                   dc.w -1,0
+003A0160 FFFF 0000                   dc.w -1,0
+003A0164 FFFF 0000                   dc.w -1,0
+003A0168 0006 0024                   dc.w 6,36
+003A016C FFFF 0000                   dc.w -1,0
+003A0170 FFFF 0000                   dc.w -1,0
+003A0174 FFFF 0000                   dc.w -1,0
+003A0178 FFFF 0000                   dc.w -1,0
+003A017C FFFF 0000                   dc.w -1,0
+003A0180 FFFF 0000                   dc.w -1,0
+003A0184 FFFF 0000                   dc.w -1,0
+003A0188 FFFF 0000                   dc.w -1,0
+003A018C FFFF 0000                   dc.w -1,0
+003A0190 FFFF 0000                   dc.w -1,0
+003A0194 FFFF 0000                   dc.w -1,0
+003A0198 FFFF 0000                   dc.w -1,0
+003A019C FFFF 0000                   dc.w -1,0
+003A01A0 FFFF 0000                   dc.w -1,0
+003A01A4 FFFF 0000                   dc.w -1,0
+003A01A8 FFFF 0000                   dc.w -1,0
+003A01AC FFFF 0000                   dc.w -1,0
+003A01B0 FFFF 0000                   dc.w -1,0
+003A01B4 FFFF 0000                   dc.w -1,0
+003A01B8 FFFF 0000                   dc.w -1,0
+003A01BC FFFF 0000                   dc.w -1,0
+003A01C0 FFFF 0000                   dc.w -1,0
+003A01C4 FFFF 0000                   dc.w -1,0
+003A01C8 FFFF 0000                   dc.w -1,0
+003A01CC FFFF 0000                   dc.w -1,0
+003A01D0 FFFF 0000                   dc.w -1,0
+003A01D4 FFFF 0000                   dc.w -1,0
+003A01D8 FFFF 0000                   dc.w -1,0
+003A01DC FFFF 0000                   dc.w -1,0
+003A01E0 FFFF 0000                   dc.w -1,0
+003A01E4 FFFF 0000                   dc.w -1,0
+003A01E8 FFFF 0000                   dc.w -1,0
+003A01EC FFFF 0000                   dc.w -1,0
+003A01F0 FFFF 0000                   dc.w -1,0
+003A01F4 FFFF 0000                   dc.w -1,0
+003A01F8 FFFF 0000                   dc.w -1,0
+003A01FC FFFF 0000                   dc.w -1,0
+003A0200 FFFF 0000                   dc.w -1,0
+003A0204 FFFF 0000                   dc.w -1,0
+003A0208 FFFF 0000                   dc.w -1,0
+003A020C FFFF 0000                   dc.w -1,0
+003A0210 FFFF 0000                   dc.w -1,0
+003A0214 FFFF 0000                   dc.w -1,0
+003A0218 FFFF 0000                   dc.w -1,0
+003A021C FFFF 0000                   dc.w -1,0
+003A0220 FFFF 0000                   dc.w -1,0
+003A0224 FFFF 0000                   dc.w -1,0
+003A0228 FFFF 0000                   dc.w -1,0
+003A022C FFFF 0000                   dc.w -1,0
+003A0230 FFFF 0000                   dc.w -1,0
+003A0234 FFFF 0000                   dc.w -1,0
+003A0238 FFFF 0000                   dc.w -1,0
+003A023C FFFF 0000                   dc.w -1,0
+003A0240 FFFF 0000                   dc.w -1,0
+003A0244                            CB_CTTZFrameMap:
+003A0244 FFFF 0000                   dc.w -1,0
+003A0248 FFFF 0000                   dc.w -1,0
+003A024C FFFF 0000                   dc.w -1,0
+003A0250 FFFF 0000                   dc.w -1,0
+003A0254 FFFF 0000                   dc.w -1,0
+003A0258 FFFF 0000                   dc.w -1,0
+003A025C FFFF 0000                   dc.w -1,0
+003A0260 FFFF 0000                   dc.w -1,0
+003A0264 FFFF 0000                   dc.w -1,0
+003A0268 FFFF 0000                   dc.w -1,0
+003A026C FFFF 0000                   dc.w -1,0
+003A0270 FFFF 0000                   dc.w -1,0
+003A0274 FFFF 0000                   dc.w -1,0
+003A0278 FFFF 0000                   dc.w -1,0
+003A027C FFFF 0000                   dc.w -1,0
+003A0280 FFFF 0000                   dc.w -1,0
+003A0284 FFFF 0000                   dc.w -1,0
+003A0288 FFFF 0000                   dc.w -1,0
+003A028C FFFF 0000                   dc.w -1,0
+003A0290 FFFF 0000                   dc.w -1,0
+003A0294 FFFF 0000                   dc.w -1,0
+003A0298 FFFF 0000                   dc.w -1,0
+003A029C FFFF 0000                   dc.w -1,0
+003A02A0 FFFF 0000                   dc.w -1,0
+003A02A4 FFFF 0000                   dc.w -1,0
+003A02A8 FFFF 0000                   dc.w -1,0
+003A02AC FFFF 0000                   dc.w -1,0
+003A02B0 FFFF 0000                   dc.w -1,0
+003A02B4 FFFF 0000                   dc.w -1,0
+003A02B8 FFFF 0000                   dc.w -1,0
+003A02BC FFFF 0000                   dc.w -1,0
+003A02C0 FFFF 0000                   dc.w -1,0
+003A02C4 FFFF 0000                   dc.w -1,0
+003A02C8 FFFF 0000                   dc.w -1,0
+003A02CC FFFF 0000                   dc.w -1,0
+003A02D0 FFFF 0000                   dc.w -1,0
+003A02D4 FFFF 0000                   dc.w -1,0
+003A02D8 FFFF 0000                   dc.w -1,0
+003A02DC FFFF 0000                   dc.w -1,0
+003A02E0 FFFF 0000                   dc.w -1,0
+003A02E4 FFFF 0000                   dc.w -1,0
+003A02E8 FFFF 0000                   dc.w -1,0
+003A02EC FFFF 0000                   dc.w -1,0
+003A02F0 FFFF 0000                   dc.w -1,0
+003A02F4 FFFF 0000                   dc.w -1,0
+003A02F8 FFFF 0000                   dc.w -1,0
+003A02FC FFFF 0000                   dc.w -1,0
+003A0300 FFFF 0000                   dc.w -1,0
+003A0304 FFFF 0000                   dc.w -1,0
+003A0308 FFFF 0000                   dc.w -1,0
+003A030C FFFF 0000                   dc.w -1,0
+003A0310 FFFF 0000                   dc.w -1,0
+003A0314 FFFF 0000                   dc.w -1,0
+003A0318 FFFF 0000                   dc.w -1,0
+003A031C FFFF 0000                   dc.w -1,0
+003A0320 0000 0039                   dc.w 0,57
+003A0324 0039 0007                   dc.w 57,7
+003A0328 FFFF 0000                   dc.w -1,0
+003A032C FFFF 0000                   dc.w -1,0
+003A0330 FFFF 0000                   dc.w -1,0
+003A0334 FFFF 0000                   dc.w -1,0
+003A0338 FFFF 0000                   dc.w -1,0
+003A033C FFFF 0000                   dc.w -1,0
+003A0340 FFFF 0000                   dc.w -1,0
+003A0344 FFFF 0000                   dc.w -1,0
+003A0348 FFFF 0000                   dc.w -1,0
+003A034C FFFF 0000                   dc.w -1,0
+003A0350 FFFF 0000                   dc.w -1,0
+003A0354 FFFF 0000                   dc.w -1,0
+003A0358 FFFF 0000                   dc.w -1,0
+003A035C FFFF 0000                   dc.w -1,0
+003A0360 FFFF 0000                   dc.w -1,0
+003A0364 FFFF 0000                   dc.w -1,0
+003A0368 FFFF 0000                   dc.w -1,0
+003A036C FFFF 0000                   dc.w -1,0
+003A0370 FFFF 0000                   dc.w -1,0
+003A0374 FFFF 0000                   dc.w -1,0
+003A0378 FFFF 0000                   dc.w -1,0
+003A037C FFFF 0000                   dc.w -1,0
+003A0380 FFFF 0000                   dc.w -1,0
+003A0384 FFFF 0000                   dc.w -1,0
+003A0388 FFFF 0000                   dc.w -1,0
+003A038C FFFF 0000                   dc.w -1,0
+003A0390 FFFF 0000                   dc.w -1,0
+003A0394 FFFF 0000                   dc.w -1,0
+003A0398 FFFF 0000                   dc.w -1,0
+003A039C FFFF 0000                   dc.w -1,0
+003A03A0 FFFF 0000                   dc.w -1,0
+003A03A4 FFFF 0000                   dc.w -1,0
+003A03A8 FFFF 0000                   dc.w -1,0
+003A03AC FFFF 0000                   dc.w -1,0
+003A03B0 FFFF 0000                   dc.w -1,0
+003A03B4 FFFF 0000                   dc.w -1,0
+003A03B8 FFFF 0000                   dc.w -1,0
+003A03BC FFFF 0000                   dc.w -1,0
+003A03C0 FFFF 0000                   dc.w -1,0
+003A03C4 FFFF 0000                   dc.w -1,0
+003A03C8 FFFF 0000                   dc.w -1,0
+003A03CC FFFF 0000                   dc.w -1,0
+003A03D0 FFFF 0000                   dc.w -1,0
+003A03D4 FFFF 0000                   dc.w -1,0
+003A03D8 FFFF 0000                   dc.w -1,0
+003A03DC FFFF 0000                   dc.w -1,0
+003A03E0 FFFF 0000                   dc.w -1,0
+003A03E4 FFFF 0000                   dc.w -1,0
+003A03E8 FFFF 0000                   dc.w -1,0
+003A03EC FFFF 0000                   dc.w -1,0
+003A03F0 FFFF 0000                   dc.w -1,0
+003A03F4 FFFF 0000                   dc.w -1,0
+003A03F8 FFFF 0000                   dc.w -1,0
+003A03FC FFFF 0000                   dc.w -1,0
+003A0400 FFFF 0000                   dc.w -1,0
+003A0404 FFFF 0000                   dc.w -1,0
+003A0408 FFFF 0000                   dc.w -1,0
+003A040C FFFF 0000                   dc.w -1,0
+003A0410 FFFF 0000                   dc.w -1,0
+003A0414 FFFF 0000                   dc.w -1,0
+003A0418 FFFF 0000                   dc.w -1,0
+003A041C FFFF 0000                   dc.w -1,0
+003A0420 FFFF 0000                   dc.w -1,0
+003A0424 FFFF 0000                   dc.w -1,0
+003A0428 FFFF 0000                   dc.w -1,0
+003A042C FFFF 0000                   dc.w -1,0
+003A0430 FFFF 0000                   dc.w -1,0
+003A0434 FFFF 0000                   dc.w -1,0
+003A0438 FFFF 0000                   dc.w -1,0
+003A043C FFFF 0000                   dc.w -1,0
+003A0440 FFFF 0000                   dc.w -1,0
+003A0444                            CB_FinalFrameMap:
+003A0444 FFFF 0000                   dc.w -1,0
+003A0448 FFFF 0000                   dc.w -1,0
+003A044C FFFF 0000                   dc.w -1,0
+003A0450 FFFF 0000                   dc.w -1,0
+003A0454 FFFF 0000                   dc.w -1,0
+003A0458 FFFF 0000                   dc.w -1,0
+003A045C FFFF 0000                   dc.w -1,0
+003A0460 FFFF 0000                   dc.w -1,0
+003A0464 FFFF 0000                   dc.w -1,0
+003A0468 FFFF 0000                   dc.w -1,0
+003A046C FFFF 0000                   dc.w -1,0
+003A0470 FFFF 0000                   dc.w -1,0
+003A0474 FFFF 0000                   dc.w -1,0
+003A0478 FFFF 0000                   dc.w -1,0
+003A047C FFFF 0000                   dc.w -1,0
+003A0480 FFFF 0000                   dc.w -1,0
+003A0484 FFFF 0000                   dc.w -1,0
+003A0488 FFFF 0000                   dc.w -1,0
+003A048C FFFF 0000                   dc.w -1,0
+003A0490 FFFF 0000                   dc.w -1,0
+003A0494 FFFF 0000                   dc.w -1,0
+003A0498 FFFF 0000                   dc.w -1,0
+003A049C FFFF 0000                   dc.w -1,0
+003A04A0 FFFF 0000                   dc.w -1,0
+003A04A4 FFFF 0000                   dc.w -1,0
+003A04A8 0011 0008                   dc.w 17,8
+003A04AC FFFF 0000                   dc.w -1,0
+003A04B0 FFFF 0000                   dc.w -1,0
+003A04B4 FFFF 0000                   dc.w -1,0
+003A04B8 FFFF 0000                   dc.w -1,0
+003A04BC FFFF 0000                   dc.w -1,0
+003A04C0 FFFF 0000                   dc.w -1,0
+003A04C4 FFFF 0000                   dc.w -1,0
+003A04C8 FFFF 0000                   dc.w -1,0
+003A04CC FFFF 0000                   dc.w -1,0
+003A04D0 FFFF 0000                   dc.w -1,0
+003A04D4 FFFF 0000                   dc.w -1,0
+003A04D8 FFFF 0000                   dc.w -1,0
+003A04DC FFFF 0000                   dc.w -1,0
+003A04E0 FFFF 0000                   dc.w -1,0
+003A04E4 FFFF 0000                   dc.w -1,0
+003A04E8 FFFF 0000                   dc.w -1,0
+003A04EC FFFF 0000                   dc.w -1,0
+003A04F0 FFFF 0000                   dc.w -1,0
+003A04F4 FFFF 0000                   dc.w -1,0
+003A04F8 FFFF 0000                   dc.w -1,0
+003A04FC FFFF 0000                   dc.w -1,0
+003A0500 FFFF 0000                   dc.w -1,0
+003A0504 FFFF 0000                   dc.w -1,0
+003A0508 FFFF 0000                   dc.w -1,0
+003A050C FFFF 0000                   dc.w -1,0
+003A0510 FFFF 0000                   dc.w -1,0
+003A0514 FFFF 0000                   dc.w -1,0
+003A0518 FFFF 0000                   dc.w -1,0
+003A051C FFFF 0000                   dc.w -1,0
+003A0520 FFFF 0000                   dc.w -1,0
+003A0524 FFFF 0000                   dc.w -1,0
+003A0528 FFFF 0000                   dc.w -1,0
+003A052C FFFF 0000                   dc.w -1,0
+003A0530 FFFF 0000                   dc.w -1,0
+003A0534 FFFF 0000                   dc.w -1,0
+003A0538 FFFF 0000                   dc.w -1,0
+003A053C FFFF 0000                   dc.w -1,0
+003A0540 FFFF 0000                   dc.w -1,0
+003A0544 FFFF 0000                   dc.w -1,0
+003A0548 FFFF 0000                   dc.w -1,0
+003A054C FFFF 0000                   dc.w -1,0
+003A0550 FFFF 0000                   dc.w -1,0
+003A0554 FFFF 0000                   dc.w -1,0
+003A0558 FFFF 0000                   dc.w -1,0
+003A055C FFFF 0000                   dc.w -1,0
+003A0560 FFFF 0000                   dc.w -1,0
+003A0564 FFFF 0000                   dc.w -1,0
+003A0568 FFFF 0000                   dc.w -1,0
+003A056C FFFF 0000                   dc.w -1,0
+003A0570 0000 0008                   dc.w 0,8
+003A0574 FFFF 0000                   dc.w -1,0
+003A0578 FFFF 0000                   dc.w -1,0
+003A057C FFFF 0000                   dc.w -1,0
+003A0580 FFFF 0000                   dc.w -1,0
+003A0584 FFFF 0000                   dc.w -1,0
+003A0588 FFFF 0000                   dc.w -1,0
+003A058C FFFF 0000                   dc.w -1,0
+003A0590 FFFF 0000                   dc.w -1,0
+003A0594 FFFF 0000                   dc.w -1,0
+003A0598 FFFF 0000                   dc.w -1,0
+003A059C FFFF 0000                   dc.w -1,0
+003A05A0 FFFF 0000                   dc.w -1,0
+003A05A4 FFFF 0000                   dc.w -1,0
+003A05A8 FFFF 0000                   dc.w -1,0
+003A05AC 0008 0009                   dc.w 8,9
+003A05B0 FFFF 0000                   dc.w -1,0
+003A05B4 FFFF 0000                   dc.w -1,0
+003A05B8 FFFF 0000                   dc.w -1,0
+003A05BC FFFF 0000                   dc.w -1,0
+003A05C0 FFFF 0000                   dc.w -1,0
+003A05C4 FFFF 0000                   dc.w -1,0
+003A05C8 FFFF 0000                   dc.w -1,0
+003A05CC FFFF 0000                   dc.w -1,0
+003A05D0 FFFF 0000                   dc.w -1,0
+003A05D4 FFFF 0000                   dc.w -1,0
+003A05D8 FFFF 0000                   dc.w -1,0
+003A05DC FFFF 0000                   dc.w -1,0
+003A05E0 FFFF 0000                   dc.w -1,0
+003A05E4 FFFF 0000                   dc.w -1,0
+003A05E8 FFFF 0000                   dc.w -1,0
+003A05EC FFFF 0000                   dc.w -1,0
+003A05F0 FFFF 0000                   dc.w -1,0
+003A05F4 FFFF 0000                   dc.w -1,0
+003A05F8 FFFF 0000                   dc.w -1,0
+003A05FC FFFF 0000                   dc.w -1,0
+003A0600 FFFF 0000                   dc.w -1,0
+003A0604 FFFF 0000                   dc.w -1,0
+003A0608 FFFF 0000                   dc.w -1,0
+003A060C FFFF 0000                   dc.w -1,0
+003A0610 FFFF 0000                   dc.w -1,0
+003A0614 FFFF 0000                   dc.w -1,0
+003A0618 FFFF 0000                   dc.w -1,0
+003A061C FFFF 0000                   dc.w -1,0
+003A0620 FFFF 0000                   dc.w -1,0
+003A0624 FFFF 0000                   dc.w -1,0
+003A0628 FFFF 0000                   dc.w -1,0
+003A062C FFFF 0000                   dc.w -1,0
+003A0630 FFFF 0000                   dc.w -1,0
+003A0634 FFFF 0000                   dc.w -1,0
+003A0638 FFFF 0000                   dc.w -1,0
+003A063C FFFF 0000                   dc.w -1,0
+003A0640 FFFF 0000                   dc.w -1,0
+003A0640 FFFF 0000                   dc.w -1,0
+003A0644                             include "32x/generated/boss-mesh-sources.asm"
+003A0644                            CB_CTTZMeshSources:
+003A0644 0002 0002                   dc.l CB_unk_9D3696+$2
+003A0648 0002 0028                   dc.l CB_unk_9D3696+$28
+003A064C 0002 1018                   dc.l CB_off_9D37E4+$18
+003A0650 0002 1026                   dc.l CB_off_9D37E4+$26
+003A0654 0002 1038                   dc.l CB_off_9D37E4+$38
+003A0658 0002 1046                   dc.l CB_off_9D37E4+$46
+003A065C 0002 1058                   dc.l CB_off_9D37E4+$58
+003A0660 0002 1066                   dc.l CB_off_9D37E4+$66
+003A0664 0002 1078                   dc.l CB_off_9D37E4+$78
+003A0668 0002 108A                   dc.l CB_off_9D37E4+$8A
+003A066C 0002 109C                   dc.l CB_off_9D37E4+$9C
+003A0670 0002 10AE                   dc.l CB_off_9D37E4+$AE
+003A0674 0002 10C0                   dc.l CB_off_9D37E4+$C0
+003A0678                            CB_FinalMeshSources:
+003A0678 0002 2014                   dc.l CB_word_9D3C9E+$14
+003A067C 0002 2020                   dc.l CB_word_9D3C9E+$20
+003A0680 0002 2044                   dc.l CB_word_9D3C9E+$44
+003A0684 0002 2054                   dc.l CB_word_9D3C9E+$54
+003A0688 0002 2064                   dc.l CB_word_9D3C9E+$64
+003A0688 0002 2064                   dc.l CB_word_9D3C9E+$64
+003A068C                             include "32x/generated/boss-source-palettes.asm"
+003A068C 0000 0000 0000 0000 0000+  CB_InitialPalettes: dc.l CB_BBZInitialPalette,CB_SSZInitialPalette,CB_AAInitialPalette,CB_CTTZInitialPalette,CB_FinalInitialPalette,CB_FinalInitialPalette
+003A06A4                            CB_BBZInitialPalette:
+003A06A4 EFE0 8000 9084 B108 D210+   dc.w $EFE0,$8000,$9084,$B108,$D210,$F39C,$F210,$F18C
+003A06B4 F108 E084 839C 829C 821C+   dc.w $F108,$E084,$839C,$829C,$821C,$8118,$8008,$8010
+003A06C4 801C B300 9200 8842 B94A+   dc.w $801C,$B300,$9200,$8842,$B94A,$DA52,$F39C,$CA5E
+003A06D4 B95E A85A 984E BADE 8B42+   dc.w $B95E,$A85A,$984E,$BADE,$8B42,$89C2,$88D2,$99D6
+003A06E4 8A9C 9B5E 8000 B104 D20C+   dc.w $8A9C,$9B5E,$8000,$B104,$D20C,$8401,$D004,$F846
+003A06F4 F926 FDC4 FECA F39C DAD6+   dc.w $F926,$FDC4,$FECA,$F39C,$DAD6,$C210,$A108,$835F
+003A0704 81F6 80AB 8360 81A0 80A0+   dc.w $81F6,$80AB,$8360,$81A0,$80A0,$8008,$809C,$FB98
+003A0714 FB56 FAD0 FA4C FE80 F7BD+   dc.w $FB56,$FAD0,$FA4C,$FE80,$F7BD,$E739,$D6B5,$BDEF
+003A0724 AD6B 9CE7 8C63 A6BF 963F+   dc.w $AD6B,$9CE7,$8C63,$A6BF,$963F,$8D3F,$84BD,$801C
+003A0734 8012 800C 8018 DFBD AF39+   dc.w $8012,$800C,$8018,$DFBD,$AF39,$AE73,$95EF,$8D6B
+003A0744 80C6 E421 F4E1 FD65 FE29+   dc.w $80C6,$E421,$F4E1,$FD65,$FE29,$8000,$831C,$8254
+003A0754 8190 82DC A73D 9EB7 9739+   dc.w $8190,$82DC,$A73D,$9EB7,$9739,$C7FB,$8CA5,$8CE5
+003A0764 9529 A5AF B5F5 CE7B F77F+   dc.w $9529,$A5AF,$B5F5,$CE7B,$F77F,$8C63,$80C0,$8100
+003A0774 8563 85E9 866D 8EF3 97B7+   dc.w $8563,$85E9,$866D,$8EF3,$97B7,$8CBD,$801C,$8010
+003A0784 842B 8016 957F 956B A5EF+   dc.w $842B,$8016,$957F,$956B,$A5EF,$B673,$CF39,$8C63
+003A0794 9CE7 AD6B D6B5 8000 EFA7+   dc.w $9CE7,$AD6B,$D6B5,$8000,$EFA7,$F7AD,$F7F3,$FFFB
+003A07A4                            CB_SSZInitialPalette:
+003A07A4 EFE0 8000 9084 B108 D210+   dc.w $EFE0,$8000,$9084,$B108,$D210,$F39C,$F210,$F18C
+003A07B4 F108 E084 839C 829C 821C+   dc.w $F108,$E084,$839C,$829C,$821C,$8118,$8008,$8010
+003A07C4 801C B300 9200 8842 B94A+   dc.w $801C,$B300,$9200,$8842,$B94A,$DA52,$F39C,$CA5E
+003A07D4 B95E A85A 984E BADE 8B42+   dc.w $B95E,$A85A,$984E,$BADE,$8B42,$89C2,$88D2,$99D6
+003A07E4 8A9C 9B5E 8000 B104 D20C+   dc.w $8A9C,$9B5E,$8000,$B104,$D20C,$8401,$D004,$F846
+003A07F4 F926 FDC4 FECA F39C DAD6+   dc.w $F926,$FDC4,$FECA,$F39C,$DAD6,$C210,$A108,$835F
+003A0804 81F6 80AB 8360 81A0 80A0+   dc.w $81F6,$80AB,$8360,$81A0,$80A0,$8008,$809C,$FB98
+003A0814 FB56 FAD0 FA4C FE80 CCAD+   dc.w $FB56,$FAD0,$FA4C,$FE80,$CCAD,$DCF1,$C6AF,$D733
+003A0824 E7B7 FFFF BCA1 CCE1 E521+   dc.w $E7B7,$FFFF,$BCA1,$CCE1,$E521,$F561,$E5A1,$F5E3
+003A0834 FE23 FF23 FFA5 852B 85AF+   dc.w $FE23,$FF23,$FFA5,$852B,$85AF,$85F3,$8635,$8675
+003A0844 8677 86B9 86B7 8F3B 8F7F+   dc.w $8677,$86B9,$86B7,$8F3B,$8F7F,$97FF,$A7FF,$C7FF
+003A0854 9421 B423 D461 DCA5 BCE7+   dc.w $9421,$B423,$D461,$DCA5,$BCE7,$FD6B,$FDEF,$FE73
+003A0864 FF39 94E7 800A 8010 8014+   dc.w $FF39,$94E7,$800A,$8010,$8014,$8437,$801C,$94BD
+003A0874 AD7F BDFF CE7F 81C0 8280+   dc.w $AD7F,$BDFF,$CE7F,$81C0,$8280,$8300,$B7ED,$8140
+003A0884 8240 8721 8380 B7ED 800A+   dc.w $8240,$8721,$8380,$B7ED,$800A,$8010,$8437,$801C
+003A0894 AD7F 9CA3 800A 96B5 EFA7+   dc.w $AD7F,$9CA3,$800A,$96B5,$EFA7,$F7AD,$F7F3,$FFFB
+003A08A4                            CB_AAInitialPalette:
+003A08A4 EFE0 8000 9084 B108 D210+   dc.w $EFE0,$8000,$9084,$B108,$D210,$F39C,$F210,$F18C
+003A08B4 F108 E084 839C 829C 821C+   dc.w $F108,$E084,$839C,$829C,$821C,$8118,$8008,$8010
+003A08C4 801C B300 9200 8842 B94A+   dc.w $801C,$B300,$9200,$8842,$B94A,$DA52,$F39C,$CA5E
+003A08D4 B95E A85A 984E BADE 8B42+   dc.w $B95E,$A85A,$984E,$BADE,$8B42,$89C2,$88D2,$99D6
+003A08E4 8A9C 9B5E 8000 B104 D20C+   dc.w $8A9C,$9B5E,$8000,$B104,$D20C,$8401,$D004,$F846
+003A08F4 F926 FDC4 FECA F39C DAD6+   dc.w $F926,$FDC4,$FECA,$F39C,$DAD6,$C210,$A108,$835F
+003A0904 81F6 80AB 8360 81A0 80A0+   dc.w $81F6,$80AB,$8360,$81A0,$80A0,$8008,$809C,$FB98
+003A0914 FB56 FAD0 FA4C FE80 F39C+   dc.w $FB56,$FAD0,$FA4C,$FE80,$F39C,$F718,$DE73,$CDEF
+003A0924 B94A A0A5 8000 FDBF D09E+   dc.w $B94A,$A0A5,$8000,$FDBF,$D09E,$803C,$8031,$8028
+003A0934 83E0 8260 8120 8080 83DB+   dc.w $83E0,$8260,$8120,$8080,$83DB,$821C,$8134,$FF20
+003A0944 FE20 FD00 C800 FD9A E513+   dc.w $FE20,$FD00,$C800,$FD9A,$E513,$CC8C,$B005,$8865
+003A0954 950A B613 FC20 FFFF FFFF+   dc.w $950A,$B613,$FC20,$FFFF,$FFFF,$FFFF,$FFFF,$FFFF
+003A0964 FFFF CE7B B5F5 A5AF 9529+   dc.w $FFFF,$CE7B,$B5F5,$A5AF,$9529,$8CE5,$8CA5,$87F9
+003A0974 83D0 872D 8248 81C4 8142+   dc.w $83D0,$872D,$8248,$81C4,$8142,$8100,$80C0,$8080
+003A0984 C6FF A63D 95B5 8110 808C+   dc.w $C6FF,$A63D,$95B5,$8110,$808C,$831C,$821C,$815C
+003A0994 801C 8014 800C 8000 8421+   dc.w $801C,$8014,$800C,$8000,$8421,$F6A7,$F565,$F4A3
+003A09A4                            CB_CTTZInitialPalette:
+003A09A4 EFE0 8000 9084 B108 D210+   dc.w $EFE0,$8000,$9084,$B108,$D210,$F39C,$F210,$F18C
+003A09B4 F108 E084 839C 829C 821C+   dc.w $F108,$E084,$839C,$829C,$821C,$8118,$8008,$8010
+003A09C4 801C B300 9200 8842 B94A+   dc.w $801C,$B300,$9200,$8842,$B94A,$DA52,$F39C,$CA5E
+003A09D4 B95E A85A 984E BADE 8B42+   dc.w $B95E,$A85A,$984E,$BADE,$8B42,$89C2,$88D2,$99D6
+003A09E4 8A9C 9B5E 8000 B104 D20C+   dc.w $8A9C,$9B5E,$8000,$B104,$D20C,$8401,$D004,$F846
+003A09F4 F926 FDC4 FECA F39C DAD6+   dc.w $F926,$FDC4,$FECA,$F39C,$DAD6,$C210,$A108,$835F
+003A0A04 81F6 80AB 8360 81A0 80A0+   dc.w $81F6,$80AB,$8360,$81A0,$80A0,$8008,$809C,$FB98
+003A0A14 FB56 FAD0 FA4C FE80 8884+   dc.w $FB56,$FAD0,$FA4C,$FE80,$8884,$88A4,$88C4,$8CE6
+003A0A24 9108 A18E A9B1 B1D4 B9F6+   dc.w $9108,$A18E,$A9B1,$B1D4,$B9F6,$C218,$CA5A,$8507
+003A0A34 839F 82DD 81F9 80F1 800A+   dc.w $839F,$82DD,$81F9,$80F1,$800A,$FE1F,$E93D,$D897
+003A0A44 C40F FFFF FFFF FFFF FFFF+   dc.w $C40F,$FFFF,$FFFF,$FFFF,$FFFF,$FFFF,$FFFF,$FFFF
+003A0A54 FFFF FFFF FFFF FFFF FFFF+   dc.w $FFFF,$FFFF,$FFFF,$FFFF,$FFFF,$FFFF,$FFFF,$FFFF
+003A0A64 94A1 A7B9 F731 F631 F531+   dc.w $94A1,$A7B9,$F731,$F631,$F531,$E4B1,$C4A5,$D521
+003A0A74 A6A1 9725 838C B7B1 A525+   dc.w $A6A1,$9725,$838C,$B7B1,$A525,$D5A9,$E629,$F6B5
+003A0A84 8008 801A 863F 877F 9CA1+   dc.w $8008,$801A,$863F,$877F,$9CA1,$FCA1,$FD21,$FDE1
+003A0A94 FEE1 94A5 956B 96B5 EFA7+   dc.w $FEE1,$94A5,$956B,$96B5,$EFA7,$F7AD,$F7F3,$FFFB
+003A0AA4                            CB_FinalInitialPalette:
+003A0AA4 EFE0 8000 9084 B108 D210+   dc.w $EFE0,$8000,$9084,$B108,$D210,$F39C,$F210,$F18C
+003A0AB4 F108 E084 839C 829C 821C+   dc.w $F108,$E084,$839C,$829C,$821C,$8118,$8008,$8010
+003A0AC4 801C B300 9200 8842 B94A+   dc.w $801C,$B300,$9200,$8842,$B94A,$DA52,$F39C,$CA5E
+003A0AD4 B95E A85A 984E BADE 8B42+   dc.w $B95E,$A85A,$984E,$BADE,$8B42,$89C2,$88D2,$99D6
+003A0AE4 8A9C 9B5E 8000 B104 D20C+   dc.w $8A9C,$9B5E,$8000,$B104,$D20C,$8401,$D004,$F846
+003A0AF4 F926 FDC4 FECA F39C DAD6+   dc.w $F926,$FDC4,$FECA,$F39C,$DAD6,$C210,$A108,$835F
+003A0B04 81F6 80AB 8360 81A0 80A0+   dc.w $81F6,$80AB,$8360,$81A0,$80A0,$8008,$809C,$FB98
+003A0B14 FB56 FAD0 FA4C FE80 8000+   dc.w $FB56,$FAD0,$FA4C,$FE80,$8000,$9080,$B100,$D184
+003A0B24 E208 F28C F314 F39C 8000+   dc.w $E208,$F28C,$F314,$F39C,$8000,$801C,$8000,$F004
+003A0B34 C000 8380 8000 8000 FFFF+   dc.w $C000,$8380,$8000,$8000,$FFFF,$8000,$800C,$8014
+003A0B44 809C 819C 831C F39C 9100+   dc.w $809C,$819C,$831C,$F39C,$9100,$C100,$B300,$8380
+003A0B54 E200 F300 F388 F390 FFFF+   dc.w $E200,$F300,$F388,$F390,$FFFF,$FFFF,$FFFF,$FFFF
+003A0B64 FFFF 8000 9021 FBDE FB18+   dc.w $FFFF,$8000,$9021,$FBDE,$FB18,$FA73,$F210,$F1CE
+003A0B74 F18C F14A F108 ECE7 E8C6+   dc.w $F18C,$F14A,$F108,$ECE7,$E8C6,$E084,$E042,$E000
+003A0B84 E021 A084 A8C6 B108 C18C+   dc.w $E021,$A084,$A8C6,$B108,$C18C,$D210,$EAD6,$815E
+003A0B94 8014 831C 821C 811C 8008+   dc.w $8014,$831C,$821C,$811C,$8008,$8012,$801C,$809C
+003A0BA4 =00000019                  CB_Final25Alternate: equ 25
+003A0BA4 =00000019                  CB_Final25Alternate: equ 25

@@ -1,0 +1,20 @@
+World Entrance native ownership
+==============================
+
+Source: original Chaotix attraction7, level0. Level1 reuses geometry but is a narrative/boss takeover and is not the playable hub. FinalStage is source7 level2 and is excluded.
+
+Editable common files: artunc/World Shared Terrain.bin, map16/World Shared Full.bin, map128/World Shared Full.bin, levels/world.bin, collide/World Primary.bin and Secondary.bin. The four original Morning/Day/Evening/Night palettes remain separate. Source layout dimensions are foreground64x8 and background16x2 of128px chunks. Source chunk61 refers to zero-cleared source chunk RAM beyond the55 stored foreground definitions; it remains a block0-filled chunk, rather than being silently discarded.
+
+Normal build uses only local editable assets and imports no reference data. tools/import_world.py, import_world_scenery.py and import_world_decorations.py are explicit reference import steps. tools/build_world_stage_config.py and build_world_scenery.py are local-only normal compilers.
+
+VRAM: terrain1128 distinct tiles, then exact contiguous native decoration piece sequences, total1402 tiles through$AF3F; native font allocation begins$B000. All96 reachable MD sprite pieces retain their exact source dimensions, flips, priority, palette flags and pixels. _inc/World Native Maps.asm holds rewritten original6-byte mappings; their tile fields are absolute runtime pattern indices and must not receive the original group base again. No native tile animations exist in the original World Entrance StageAnimArt/atlas tables.
+
+RAM: scenery9F20..9F9F128bytes; offsets0..43 hold ten seeded16.16 parallax accumulators and one autoscroll accumulator,44..47 stayzero,48previousFGcameraX,50BGsegment,51nativepalettezone,54lightfadephase,56weather-state,58paletteprogramkind,60previousBGcameraX,64flatnegativeBGcameraX. Shared sourceStageFlagsD/C are9FA2/9FA3 in the object workspace. Object/controller workspace9FA0..9FFF96bytes is cleared after layout loading. PrivateFFA0..BF is the mutually exclusive stage scenery state; bit0 atFFA6 means initialized. F650..F67F48bytes holds native palette cursor triples. The shared C700..C7FF256byte DMA scratch retains its existing ownership and never reaches pose RAM C800.
+
+Native scenery: exact source seven-segment horizontal background camera, ten camera-relative parallax accumulators, one quarter-pixel autoscroll,224 raster lines, five regional32-color palette sets,32-step directional lighting ramp, original weather/progress palette programs. Native VDP shadow/highlight mode8C89 is selected at cameraX>=304 or Night; outside this region original8C81 is used. Shared level/exit initialization must restore8C81 for other zones.
+
+All32X sprites remain in the separate resident World render bank owned by the renderer component, with their source RGB555 colors. The native ROM row-pair dictionary is Mega Drive tilemap data and is not a per-frame cartridge fetch of32X sprite assets.
+
+Music: IDs94..97 are Walkin, Hyper Hyper, Evening Star and Moonrise. Original FM1..5 and three PSG channels remain; FM6 harmony is omitted to retain the requested S1/S2 DAC percussion. The four converted streams total5726bytes; their exact packed destination is controlled by the shared sound builder. Source palettes and all four scores are retained locally for reproducible builds.
+
+Selected native palette fix: the original World controller's sub8B14E0 clears56bytes through A0 after its lighting helper has changed A0 to a palette-entry pointer (A6 is the controller). An actual original68000 one-shot execution confirms that a kind transition can erase native palette colors instead of resetting controller clocks; the lighting clock remains unchanged. This port resets the intended private palette cursor/light-phase state and keeps all64 native colors valid. Ordinary palette programs and timing remain the original data. Evidence: exports/World Entrance/original-palette-kind-reset-audit.json. This is an intentional prototype bug correction, not a claim of literal faulty-memory-write equivalence.

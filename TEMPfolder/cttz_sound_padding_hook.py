@@ -1,0 +1,2 @@
+exec((__import__('pathlib').Path.cwd()/'TEMPfolder/integrate_cttz.py').read_text().split("edit('Constants.asm'")[0])
+edit('sonic.asm',[('S3K_SoundROM:\tincbin "sound/s3k/generated/rom.bin"','S3K_SoundROM:\tincbin "sound/s3k/generated/rom.bin",0,$8C00\n        include "_inc/CTTZ Sound Padding.asm"\n        if *>$90000\n        inform 3,"CTTZ transition art overlaps DAC bank"\n        endc\n        dcb.b $90000-*,$FF\n        incbin "sound/s3k/generated/rom.bin",$10000,$10000')])

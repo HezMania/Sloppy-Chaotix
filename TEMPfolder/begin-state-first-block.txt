@@ -1,0 +1,25 @@
+ bsr.w BPN_Pump
+ ; Most retries have no live MD producer. Inspect both authoritative states
+ ; before paying the main-capture save/selection path; pointer zero is not proof.
+ lea (BPN_Slot0).l,a0
+ bsr.w BPN_MDProducerPending
+ tst.w d0
+ bne.s @capturePending
+ lea (BPN_Slot1).l,a0
+ bsr.w BPN_MDProducerPending
+ tst.w d0
+ beq.s @reserve
+@capturePending:
+ ; Finish an old sealed producer at diagnostic opt-in, then recheck both slots.
+ ; With flag0 this is a no-op and the original IRQ-only backpressure remains.
+ jsr (CBMD_MainCapture).l
+ lea (BPN_Slot0).l,a0
+ bsr.w BPN_MDProducerPending
+ tst.w d0
+ bne.s @producerBlocked
+ lea (BPN_Slot1).l,a0
+ bsr.w BPN_MDProducerPending
+ tst.w d0
+ bne.s @producerBlocked
+@reserve:
+ bsr.w BPN_BeginNative

@@ -1,0 +1,2 @@
+from pathlib import Path
+p=Path('tools/test_cttz_scenery.py');s=p.read_text().replace("  c.byte(0x9feb,0);c.byte(0x9fec,0);c.byte(0xf744,1)","  hardware=video(3);assert hardware[0xfc00:0xff80]==bytes(c.byte(0xcc00+i)for i in range(896)),('Physical224line Hscroll',level,time)\n  assert video(5)[:128]==struct.pack('>64H',*palette),('Physical CRAM',level,time)\n  c.byte(0x9feb,0);c.byte(0x9fec,0);c.byte(0xf744,1)");p.write_text(s)

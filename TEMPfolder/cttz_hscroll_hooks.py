@@ -1,0 +1,2 @@
+exec((__import__('pathlib').Path.cwd()/'TEMPfolder/integrate_cttz.py').read_text().split("edit('Constants.asm'")[0])
+edit('sonic.asm',[('Level_UploadHScroll:\n','Level_UploadHScroll:\n        cmpi.b #id_CTZ,(v_zone).w\n        bhs.s @lines\n'),('        move.w #$8700,(a6)\n        move.w #$8B00,(a6)','        move.w #$8700,(a6)\n        cmpi.b #id_CTZ,(v_zone).w\n        bhs.s @stageVideoReady\n        move.w #$8B00,(a6)')])

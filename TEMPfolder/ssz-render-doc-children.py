@@ -1,0 +1,2 @@
+from pathlib import Path
+p=Path('32x/README.md');s=p.read_text().replace('Eight independent large shapes are an explicit overload diagnostic that exceeds','`children-auto MODE` / `children-pal MODE` exercise the real collapsing bridge\ncallback, its four falling source fragments, a live ring parasite and 32 rings,\nwith the full camera/parallax and player physics enabled.\nEight independent large shapes are an explicit overload diagnostic that exceeds');p.write_text(s)

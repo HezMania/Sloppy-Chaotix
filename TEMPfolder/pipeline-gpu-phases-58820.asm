@@ -1,0 +1,264 @@
+ org $0603F400
+; Experimental boss-only frame ownership. All control words use uncached SDRAM.
+; Native commands reserve before transferring payload; the final even packet
+; commits it. READY never authorizes a flip: ARM validates full epoch/ticket.
+BP_Enable: equ 0
+BP_Epoch: equ 4
+BP_BindTicket: equ 8
+BP_Expected: equ 12
+BP_Binding: equ 16
+BP_Pending: equ 20
+BP_Ticket: equ 24
+BP_Active: equ 28
+BP_ActiveTicket: equ 32
+BP_ActiveEpoch: equ 36
+BP_Ready: equ 40
+BP_Arm: equ 44
+BP_LastArmed: equ 48
+BP_LastCaptured: equ 52
+BP_CapturedValid: equ 56
+BP_Descriptor: equ 60
+BP_Hud: equ 76
+BP_Stage: equ 88
+BP_ReadyBank: equ 92
+
+
+BossPipeState: equ $603C030
+
+PackedFrame: equ $6002600
+
+HudFrame: equ $6002768
+
+StageFrame: equ $6002758
+
+CaptureObjects: equ $60372F8
+
+CollectWallMasks: equ $603D368
+
+StageMaskSpace: equ $6011CE0
+D_BossPipeRead_BossPipeRead:
+        mov.l #$20000000+BossPipeState,r1
+        mov.l @r1,r0
+        tst r0,r0
+        bt D_BossPipeRead_BP_ReadLegacy
+        mov.l @(BP_Pending,r1),r0
+        tst r0,r0
+        bt D_BossPipeRead_BP_ReadWait
+        sts.l pr,@-r15
+        mov r1,r3
+        add #BP_Descriptor,r3
+        mov.l #PackedFrame,r4
+        mov #4,r5
+D_BossPipeRead_BP_ReadPose:
+        mov.l @r3+,r0
+        mov.l r0,@r4
+        add #4,r4
+        dt r5
+        bf D_BossPipeRead_BP_ReadPose
+        mov.l #HudFrame,r4
+        mov #3,r5
+D_BossPipeRead_BP_ReadHud:
+        mov.l @r3+,r0
+        mov.l r0,@r4
+        add #4,r4
+        dt r5
+        bf D_BossPipeRead_BP_ReadHud
+        mov.l @r3,r0
+        mov.l #StageFrame,r4
+        mov.l r0,@r4
+        mov.l @(BP_Ticket,r1),r0
+        mov.l r0,@(BP_ActiveTicket,r1)
+        mov.l @(BP_Epoch,r1),r0
+        mov.l r0,@(BP_ActiveEpoch,r1)
+        mov #1,r0
+        mov.l r0,@(BP_Active,r1)
+        mov.l #PackedFrame+8,r4
+        mov.w @r4,r14
+        extu.w r14,r14
+        mov.l #CaptureObjects,r0
+        jsr @r0
+        nop
+        mov.l #CollectWallMasks,r0
+        jsr @r0
+        nop
+        mov.l #$20000000+BossPipeState,r1
+        mov #0,r0
+        mov.l r0,@(BP_Pending,r1)
+        mov.l #$603BFD0,r0
+        jsr @r0
+        nop
+ mov.l r0,@-r15
+ mov.l r2,@-r15
+ mov.l #$FFFFFE80,r2
+ mov.w #$A527,r0
+ mov.w r0,@r2
+ mov.l @r15+,r2
+ mov.l @r15+,r0
+ sts.l pr,@-r15
+ mov.l r0,@-r15
+ mov #8,r0
+ bsr DiagLog
+ nop
+ mov.l @r15+,r0
+ lds.l @r15+,pr
+
+        lds.l @r15+,pr
+        rts
+        mov #1,r0
+D_BossPipeRead_BP_ReadWait:
+        rts
+        mov #2,r0
+D_BossPipeRead_BP_ReadLegacy:
+        rts
+        mov #0,r0
+        lits
+
+; Explicit READY/ARM gate replaces only the experimental boss path.
+
+D_BossPipeFinish_BossPipeFinish:
+        mov.l #$20000000+BossPipeState,r1
+        mov.l @(BP_Active,r1),r0
+        tst r0,r0
+        bt D_BossPipeFinish_BP_ReadLegacy
+        mov r13,r0
+        xor #1,r0
+        mov r1,r2
+        add #BP_ReadyBank,r2
+        mov.l r0,@r2
+        mov #1,r0
+        mov.l r0,@(BP_Ready,r1)
+ sts.l pr,@-r15
+ mov.l r0,@-r15
+ mov #12,r0
+ bsr DiagLog
+ nop
+ mov.l @r15+,r0
+ lds.l @r15+,pr
+D_BossPipeFinish_BP_WaitArm:
+        mov.l @r1,r0
+        tst r0,r0
+        bt D_BossPipeFinish_BP_Cancel
+        mov.l @(BP_Epoch,r1),r0
+        mov.l @(BP_ActiveEpoch,r1),r2
+        cmp/eq r2,r0
+        bf D_BossPipeFinish_BP_Cancel
+        mov.l @(BP_Arm,r1),r0
+        tst r0,r0
+        bt D_BossPipeFinish_BP_WaitArm
+        mov.l #$2000410A,r2
+D_BossPipeFinish_BP_WaitActive:
+        mov.l @(BP_Arm,r1),r0 ; alternate poll address, ownership unchanged
+        mov.b @r2,r0
+        tst #$80,r0
+        bf D_BossPipeFinish_BP_WaitActive
+        mov #2,r0
+        mov.l r0,@(BP_Ready,r1)
+        rts
+        mov #1,r0
+D_BossPipeFinish_BP_Cancel:
+        mov #0,r0
+        mov.l r0,@(BP_Active,r1)
+        mov.l r0,@(BP_Ready,r1)
+        rts
+        mov #-1,r0
+        lits
+
+
+D_BossPipeFinish_BP_ReadLegacy: rts
+ mov #0,r0
+ lits
+
+D_BossPipeArmQueued_BossPipeArmQueued:
+        mov.l #$2000410A,r2
+        mov.w @r2,r0 ; serialize the actual framebuffer request before ARM ACK
+        mov.l #$20000000+BossPipeState,r2
+        mov.l @(BP_Ready,r2),r0
+        cmp/eq #2,r0
+        bf D_BossPipeArmQueued_BP_ArmQueuedDone
+        mov.l @(BP_ActiveTicket,r2),r0
+        mov.l r0,@(BP_LastArmed,r2)
+ sts.l pr,@-r15
+ mov.l r0,@-r15
+ mov #16,r0
+ bsr DiagLog
+ nop
+ mov.l @r15+,r0
+ lds.l @r15+,pr
+
+D_BossPipeArmQueued_BP_ArmQueuedDone:
+        rts
+        nop
+        lits
+
+
+D_BossPipePaletteCommit_BossPipePaletteCommit:
+        mov.l #$20000000+BossPipeState,r1
+        mov.l @(BP_Active,r1),r0
+        tst r0,r0
+        bt D_BossPipePaletteCommit_BP_PaletteDone
+ sts.l pr,@-r15
+ mov.l r0,@-r15
+ mov #20,r0
+ bsr DiagLog
+ nop
+ mov.l @r15+,r0
+ lds.l @r15+,pr
+
+        mov.l #$20000000+StageMaskSpace+22016,r5
+        mov.l #$20004200,r6
+        mov.w #256,r7
+D_BossPipePaletteCommit_BP_PaletteWrite:
+        mov.w @r5+,r0
+        mov.w r0,@r6
+        add #2,r6
+        dt r7
+        bf D_BossPipePaletteCommit_BP_PaletteWrite
+        mov #0,r0
+        mov.l r0,@(BP_Active,r1)
+        mov.l r0,@(BP_Ready,r1)
+        mov.l r0,@(BP_Arm,r1)
+D_BossPipePaletteCommit_BP_PaletteDone:
+        rts
+        nop
+        lits
+        cnop 0,4
+DiagLog:
+ mov.l r1,@-r15
+ mov.l r2,@-r15
+ mov.l r3,@-r15
+ mov.l r4,@-r15
+ mov.l r5,@-r15
+ mov r0,r5
+ mov.l #$2603F200,r1
+ mov.l #$20000000+BossPipeState,r2
+ mov.l @(BP_ActiveTicket,r2),r3
+ mov r3,r0
+ and #15,r0
+ shll2 r0
+ shll2 r0
+ shll r0
+ add r0,r1
+ mov r5,r0
+ cmp/eq #8,r0
+ bf DiagKeepPrevious
+ mov #-1,r0
+ mov.l r0,@(12,r1)
+ mov.l r0,@(16,r1)
+ mov.l r0,@(20,r1)
+DiagKeepPrevious:
+ mov.l r3,@r1
+ mov.l @(BP_ActiveEpoch,r2),r0
+ mov.l r0,@(4,r1)
+ mov.l #$FFFFFE81,r2
+ mov.b @r2,r0
+ extu.b r0,r0
+ add r5,r1
+ mov.l r0,@r1
+ mov.l @r15+,r5
+ mov.l @r15+,r4
+ mov.l @r15+,r3
+ mov.l @r15+,r2
+ mov.l @r15+,r1
+ rts
+ nop
+ lits

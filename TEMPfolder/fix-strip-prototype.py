@@ -1,0 +1,2 @@
+from pathlib import Path
+p=Path('TEMPfolder/build-checkpoint-strip63.py');s=p.read_text();s=s.replace("target=o/(n+'-unmasked.asm');target.write_text(z)","\n if n=='strip':\n  i=0\n  while '        bf UnmaskedReject\\n' in z:\n   z=z.replace('        bf UnmaskedReject\\n',f'        bt CkRejectSkip{i}\\n        bra UnmaskedReject\\n        nop\\nCkRejectSkip{i}:\\n',1);i+=1\n target=o/(n+'-unmasked.asm');target.write_text(z)");p.write_text(s)

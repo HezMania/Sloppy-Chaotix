@@ -1,0 +1,1 @@
+HudWarningReuseMask: equ $60

@@ -1,0 +1,3 @@
+from pathlib import Path
+import re,struct
+r=Path.cwd();listing=(r/'TEMPfolder/cttz-release1-sh2.lst').read_text();part=listing.split('ObjectBankLong:',1)[1].split('ObjectBankNoBackdrop:',1)[0];line=next(x for x in part.splitlines()if 'jsr @r0'in x);address=int(line.split()[0],16);rom=bytearray((r/'TEMPfolder/cttz-release1.32x').read_bytes());struct.pack_into('>HH',rom,0xa0000+address-0x06000000,0xaffe,0x0009);(r/'TEMPfolder/cttz-banktrap.32x').write_bytes(rom);s=(r/'TEMPfolder/debug_cttz_state.py').read_text().replace('cttz-release1.32x','cttz-banktrap.32x');(r/'TEMPfolder/debug_cttz_banktrap.py').write_text(s);print('Trap',hex(address))

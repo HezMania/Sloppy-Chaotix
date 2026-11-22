@@ -1,0 +1,324 @@
+00000000                       org $0603F400
+0603F400                      ; Experimental boss-only frame ownership. All control words use uncached SDRAM.
+0603F400                      ; Native commands reserve before transferring payload; the final even packet
+0603F400                      ; commits it. READY never authorizes a flip: ARM validates full epoch/ticket.
+0603F400 =00000000            BP_Enable: equ 0
+0603F400 =00000004            BP_Epoch: equ 4
+0603F400 =00000008            BP_BindTicket: equ 8
+0603F400 =0000000C            BP_Expected: equ 12
+0603F400 =00000010            BP_Binding: equ 16
+0603F400 =00000014            BP_Pending: equ 20
+0603F400 =00000018            BP_Ticket: equ 24
+0603F400 =0000001C            BP_Active: equ 28
+0603F400 =00000020            BP_ActiveTicket: equ 32
+0603F400 =00000024            BP_ActiveEpoch: equ 36
+0603F400 =00000028            BP_Ready: equ 40
+0603F400 =0000002C            BP_Arm: equ 44
+0603F400 =00000030            BP_LastArmed: equ 48
+0603F400 =00000034            BP_LastCaptured: equ 52
+0603F400 =00000038            BP_CapturedValid: equ 56
+0603F400 =0000003C            BP_Descriptor: equ 60
+0603F400 =0000004C            BP_Hud: equ 76
+0603F400 =00000058            BP_Stage: equ 88
+0603F400 =0000005C            BP_ReadyBank: equ 92
+0603F400                      
+0603F400                      
+0603F400 =0603BFC0            BossPipeState: equ $603BFC0
+0603F400                      
+0603F400 =06002600            PackedFrame: equ $6002600
+0603F400                      
+0603F400 =06002768            HudFrame: equ $6002768
+0603F400                      
+0603F400 =06002758            StageFrame: equ $6002758
+0603F400                      
+0603F400 =060372F8            CaptureObjects: equ $60372F8
+0603F400                      
+0603F400 =0603D2F8            CollectWallMasks: equ $603D2F8
+0603F400                      
+0603F400 =06011CE0            StageMaskSpace: equ $6011CE0
+0603F400                      D_BossPipeRead_BossPipeRead:
+0603F400 D100                         mov.l #$20000000+BossPipeState,r1
+0603F402 6012                         mov.l @r1,r0
+0603F404 2008                         tst r0,r0
+0603F406 8900                         bt D_BossPipeRead_BP_ReadLegacy
+0603F408 5015                         mov.l @(BP_Pending,r1),r0
+0603F40A 2008                         tst r0,r0
+0603F40C 8900                         bt D_BossPipeRead_BP_ReadWait
+0603F40E 4F22                         sts.l pr,@-r15
+0603F410 6313                         mov r1,r3
+0603F412 733C                         add #BP_Descriptor,r3
+0603F414 D400                         mov.l #PackedFrame,r4
+0603F416 E504                         mov #4,r5
+0603F418                      D_BossPipeRead_BP_ReadPose:
+0603F418 6036                         mov.l @r3+,r0
+0603F41A 2402                         mov.l r0,@r4
+0603F41C 7404                         add #4,r4
+0603F41E 4510                         dt r5
+0603F420 8BFA                         bf D_BossPipeRead_BP_ReadPose
+0603F422 D400                         mov.l #HudFrame,r4
+0603F424 E503                         mov #3,r5
+0603F426                      D_BossPipeRead_BP_ReadHud:
+0603F426 6036                         mov.l @r3+,r0
+0603F428 2402                         mov.l r0,@r4
+0603F42A 7404                         add #4,r4
+0603F42C 4510                         dt r5
+0603F42E 8BFA                         bf D_BossPipeRead_BP_ReadHud
+0603F430 6032                         mov.l @r3,r0
+0603F432 D400                         mov.l #StageFrame,r4
+0603F434 2402                         mov.l r0,@r4
+0603F436 5016                         mov.l @(BP_Ticket,r1),r0
+0603F438 1108                         mov.l r0,@(BP_ActiveTicket,r1)
+0603F43A 5011                         mov.l @(BP_Epoch,r1),r0
+0603F43C 1109                         mov.l r0,@(BP_ActiveEpoch,r1)
+0603F43E E001                         mov #1,r0
+0603F440 1107                         mov.l r0,@(BP_Active,r1)
+0603F442 D400                         mov.l #PackedFrame+8,r4
+0603F444 6E41                         mov.w @r4,r14
+0603F446 6EED                         extu.w r14,r14
+0603F448 D000                         mov.l #CaptureObjects,r0
+0603F44A 400B                         jsr @r0
+0603F44C 0009                         nop
+0603F44E D000                         mov.l #CollectWallMasks,r0
+0603F450 400B                         jsr @r0
+0603F452 0009                         nop
+0603F454 D100                         mov.l #$20000000+BossPipeState,r1
+0603F456 E000                         mov #0,r0
+0603F458 1105                         mov.l r0,@(BP_Pending,r1)
+0603F45A D000                         mov.l #$603BF60,r0
+0603F45C 400B                         jsr @r0
+0603F45E 0009                         nop
+0603F460 2F06                  mov.l r0,@-r15
+0603F462 2F26                  mov.l r2,@-r15
+0603F464 D200                  mov.l #$FFFFFE80,r2
+0603F466 9000                  mov.w #$A527,r0
+0603F468 2201                  mov.w r0,@r2
+0603F46A 62F6                  mov.l @r15+,r2
+0603F46C 60F6                  mov.l @r15+,r0
+0603F46E 4F22                  sts.l pr,@-r15
+0603F470 2F06                  mov.l r0,@-r15
+0603F472 E008                  mov #8,r0
+0603F474 B000                  bsr DiagLog
+0603F476 0009                  nop
+0603F478 60F6                  mov.l @r15+,r0
+0603F47A 4F26                  lds.l @r15+,pr
+0603F47C                      
+0603F47C 4F26                         lds.l @r15+,pr
+0603F47E 000B                         rts
+0603F480 E001                         mov #1,r0
+0603F482                      D_BossPipeRead_BP_ReadWait:
+0603F482 000B                         rts
+0603F484 E002                         mov #2,r0
+0603F486                      D_BossPipeRead_BP_ReadLegacy:
+0603F486 000B                         rts
+0603F488 E000                         mov #0,r0
+0603F48A 0000 0000 0000    +          lits
+0603F4B0                      
+0603F4B0                      ; Explicit READY/ARM gate replaces only the experimental boss path.
+0603F4B0                      
+0603F4B0                      D_BossPipeFinish_BossPipeFinish:
+0603F4B0 D100                         mov.l #$20000000+BossPipeState,r1
+0603F4B2 5017                         mov.l @(BP_Active,r1),r0
+0603F4B4 2008                         tst r0,r0
+0603F4B6 8900                         bt D_BossPipeFinish_BP_ReadLegacy
+0603F4B8 60D3                         mov r13,r0
+0603F4BA CA01                         xor #1,r0
+0603F4BC 6213                         mov r1,r2
+0603F4BE 725C                         add #BP_ReadyBank,r2
+0603F4C0 2202                         mov.l r0,@r2
+0603F4C2 E001                         mov #1,r0
+0603F4C4 110A                         mov.l r0,@(BP_Ready,r1)
+0603F4C6 4F22                  sts.l pr,@-r15
+0603F4C8 2F06                  mov.l r0,@-r15
+0603F4CA E00C                  mov #12,r0
+0603F4CC B000                  bsr DiagLog
+0603F4CE 0009                  nop
+0603F4D0 60F6                  mov.l @r15+,r0
+0603F4D2 4F26                  lds.l @r15+,pr
+0603F4D4                      D_BossPipeFinish_BP_WaitArm:
+0603F4D4 6012                         mov.l @r1,r0
+0603F4D6 2008                         tst r0,r0
+0603F4D8 8900                         bt D_BossPipeFinish_BP_Cancel
+0603F4DA 5011                         mov.l @(BP_Epoch,r1),r0
+0603F4DC 5219                         mov.l @(BP_ActiveEpoch,r1),r2
+0603F4DE 3020                         cmp/eq r2,r0
+0603F4E0 8B00                         bf D_BossPipeFinish_BP_Cancel
+0603F4E2 501B                         mov.l @(BP_Arm,r1),r0
+0603F4E4 2008                         tst r0,r0
+0603F4E6 89F5                         bt D_BossPipeFinish_BP_WaitArm
+0603F4E8 D200                         mov.l #$2000410A,r2
+0603F4EA                      D_BossPipeFinish_BP_WaitActive:
+0603F4EA 501B                         mov.l @(BP_Arm,r1),r0 ; alternate poll address, ownership unchanged
+0603F4EC 6020                         mov.b @r2,r0
+0603F4EE C880                         tst #$80,r0
+0603F4F0 8BFB                         bf D_BossPipeFinish_BP_WaitActive
+0603F4F2 E002                         mov #2,r0
+0603F4F4 110A                         mov.l r0,@(BP_Ready,r1)
+0603F4F6 000B                         rts
+0603F4F8 E001                         mov #1,r0
+0603F4FA                      D_BossPipeFinish_BP_Cancel:
+0603F4FA E000                         mov #0,r0
+0603F4FC 1107                         mov.l r0,@(BP_Active,r1)
+0603F4FE 110A                         mov.l r0,@(BP_Ready,r1)
+0603F500 000B                         rts
+0603F502 E0FF                         mov #-1,r0
+0603F504 0000 0000 0000    +          lits
+0603F50C                      
+0603F50C                      
+0603F50C 000B                 D_BossPipeFinish_BP_ReadLegacy: rts
+0603F50E E000                  mov #0,r0
+0603F510                       lits
+0603F510                      
+0603F510                      DiagLog:
+0603F510 2F16                  mov.l r1,@-r15
+0603F512 2F26                  mov.l r2,@-r15
+0603F514 2F36                  mov.l r3,@-r15
+0603F516 2F46                  mov.l r4,@-r15
+0603F518 2F56                  mov.l r5,@-r15
+0603F51A 6503                  mov r0,r5
+0603F51C D100                  mov.l #$2603F200,r1
+0603F51E D200                  mov.l #$20000000+BossPipeState,r2
+0603F520 5328                  mov.l @(BP_ActiveTicket,r2),r3
+0603F522 6033                  mov r3,r0
+0603F524 C90F                  and #15,r0
+0603F526 4008                  shll2 r0
+0603F528 4008                  shll2 r0
+0603F52A 4000                  shll r0
+0603F52C 310C                  add r0,r1
+0603F52E 6053                  mov r5,r0
+0603F530 8808                  cmp/eq #8,r0
+0603F532 8B00                  bf DiagKeepPrevious
+0603F534 E0FF                  mov #-1,r0
+0603F536 1103                  mov.l r0,@(12,r1)
+0603F538 1104                  mov.l r0,@(16,r1)
+0603F53A 1105                  mov.l r0,@(20,r1)
+0603F53C E000                  mov #0,r0
+0603F53E 1106                  mov.l r0,@(24,r1)
+0603F540 1107                  mov.l r0,@(28,r1)
+0603F542                      DiagKeepPrevious:
+0603F542 2132                  mov.l r3,@r1
+0603F544 5029                  mov.l @(BP_ActiveEpoch,r2),r0
+0603F546 1101                  mov.l r0,@(4,r1)
+0603F548 D200                  mov.l #$FFFFFE81,r2
+0603F54A 6020                  mov.b @r2,r0
+0603F54C 600C                  extu.b r0,r0
+0603F54E 315C                  add r5,r1
+0603F550 2102                  mov.l r0,@r1
+0603F552 65F6                  mov.l @r15+,r5
+0603F554 64F6                  mov.l @r15+,r4
+0603F556 63F6                  mov.l @r15+,r3
+0603F558 62F6                  mov.l @r15+,r2
+0603F55A 61F6                  mov.l @r15+,r1
+0603F55C 000B                  rts
+0603F55E 0009                  nop
+0603F560 0000 0000 0000    +   lits
+0603F56C                      
+0603F56C =060176E0            BGTexture: equ $60176E0
+0603F56C                      
+0603F56C =06037C5C            ObjectFrameOrigin: equ $6037C5C
+0603F56C                      
+0603F56C =0602E300            ObjectRectCountPointer: equ $602E300
+0603F56C                      
+0603F56C                      StageObject:
+0603F56C D300                         mov.l #$20000000+PackedFrame,r3
+0603F56E 6211                         mov.w @r1,r2
+0603F570 8536                         mov.w @(12,r3),r0
+0603F572 9400                         mov.w #$3FFF,r4
+0603F574 2049                         and r4,r0
+0603F576 3208                         sub r0,r2
+0603F578 162A                         mov.l r2,@(40,r6)
+0603F57A 8511                         mov.w @(2,r1),r0
+0603F57C 6203                         mov r0,r2
+0603F57E 8537                         mov.w @(14,r3),r0
+0603F580 9400                         mov.w #$FFF,r4
+0603F582 2049                         and r4,r0
+0603F584 3208                         sub r0,r2
+0603F586 162B                         mov.l r2,@(44,r6)
+0603F588 8512                         mov.w @(4,r1),r0
+0603F58A 6203                         mov r0,r2
+0603F58C 4219                         shlr8 r2
+0603F58E E303                         mov #3,r3
+0603F590 2239                         and r3,r2
+0603F592 1627                         mov.l r2,@(28,r6)
+0603F594 9200                         mov.w #$400,r2
+0603F596 1626                         mov.l r2,@(24,r6)
+0603F598 D200                         mov.l #BGTexture,r2
+0603F59A 5729                         mov.l @(36,r2),r7
+0603F59C 372C                         add r2,r7
+0603F59E D300                         mov.l #ObjectFrameOrigin,r3
+0603F5A0 6332                         mov.l @r3,r3
+0603F5A2 D400                         mov.l #$20000000+ObjectRectCountPointer,r4
+0603F5A4 6442                         mov.l @r4,r4
+0603F5A6 B000                         bsr StageCall
+0603F5A8 0009                         nop
+0603F5AA 2118                         tst r1,r1
+0603F5AC 8900                         bt StageObjectDone
+0603F5AE D000                         mov.l #$60374C2,r0
+0603F5B0 402B                         jmp @r0
+0603F5B2 0009                         nop
+0603F5B4                      StageObjectDone:
+0603F5B4 D000                         mov.l #$60374E4,r0
+0603F5B6 402B                         jmp @r0
+0603F5B8 0009                         nop
+0603F5BA 0000 0000 0000    +          lits
+0603F5D8                      
+0603F5D8                      StageCall:
+0603F5D8 4F22                  sts.l pr,@-r15
+0603F5DA 2F06                  mov.l r0,@-r15
+0603F5DC 2F16                  mov.l r1,@-r15
+0603F5DE 2F26                  mov.l r2,@-r15
+0603F5E0 D100                  mov.l #$FFFFFE80,r1
+0603F5E2 9000                  mov.w #$A527,r0
+0603F5E4 2101                  mov.w r0,@r1
+0603F5E6 7101                  add #1,r1
+0603F5E8 6010                  mov.b @r1,r0
+0603F5EA 600C                  extu.b r0,r0
+0603F5EC 2F06                  mov.l r0,@-r15
+0603F5EE 52F1                  mov.l @(4,r15),r2
+0603F5F0 51F2                  mov.l @(8,r15),r1
+0603F5F2 50F3                  mov.l @(12,r15),r0
+0603F5F4 470B                  jsr @r7
+0603F5F6 0009                  nop
+0603F5F8 2F06                  mov.l r0,@-r15
+0603F5FA 2F16                  mov.l r1,@-r15
+0603F5FC 2F26                  mov.l r2,@-r15
+0603F5FE 2F36                  mov.l r3,@-r15
+0603F600 2F46                  mov.l r4,@-r15
+0603F602 2F56                  mov.l r5,@-r15
+0603F604 50F9                  mov.l @(36,r15),r0
+0603F606 600C                  extu.b r0,r0
+0603F608 8880                  cmp/eq #128,r0
+0603F60A 8B00                  bf StageSkip
+0603F60C D100                  mov.l #$FFFFFE81,r1
+0603F60E 6210                  mov.b @r1,r2
+0603F610 622C                  extu.b r2,r2
+0603F612 50F6                  mov.l @(24,r15),r0
+0603F614 3208                  sub r0,r2
+0603F616 6023                  mov r2,r0
+0603F618 C9FF                  and #255,r0
+0603F61A 6203                  mov r0,r2
+0603F61C D100                  mov.l #$20000000+BossPipeState,r1
+0603F61E 5018                  mov.l @(32,r1),r0
+0603F620 C90F                  and #15,r0
+0603F622 4008                  shll2 r0
+0603F624 4008                  shll2 r0
+0603F626 4000                  shll r0
+0603F628 D100                  mov.l #$2603F200,r1
+0603F62A 310C                  add r0,r1
+0603F62C 5016                  mov.l @(24,r1),r0
+0603F62E 302C                  add r2,r0
+0603F630 1106                  mov.l r0,@(24,r1)
+0603F632 5017                  mov.l @(28,r1),r0
+0603F634 7001                  add #1,r0
+0603F636 1107                  mov.l r0,@(28,r1)
+0603F638                      StageSkip:
+0603F638 65F6                  mov.l @r15+,r5
+0603F63A 64F6                  mov.l @r15+,r4
+0603F63C 63F6                  mov.l @r15+,r3
+0603F63E 62F6                  mov.l @r15+,r2
+0603F640 61F6                  mov.l @r15+,r1
+0603F642 60F6                  mov.l @r15+,r0
+0603F644 7F10                  add #16,r15
+0603F646 4F26                  lds.l @r15+,pr
+0603F648 000B                  rts
+0603F64A 0009                  nop
+0603F650 0000 0000 0000    +   lits

@@ -1,0 +1,2 @@
+from pathlib import Path
+p=Path('tools/test_island_stream.py');s=p.read_text().replace('from mm_busy_fixture', 'from mm_busy_fixture');s=s.replace('import test_sound as em','import test_sound as em\nfrom convert_ghz_chunks import kos_decode').replace("layout=(ROOT/f'levels/island{phase+1}-md.bin').read_bytes()","layout=kos_decode((ROOT/f'artunc/Island{phase+1}-MD Packed Layout.kos').read_bytes())");p.write_text(s)

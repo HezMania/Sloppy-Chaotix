@@ -1,0 +1,75 @@
+ org $95000
+ move.b #8,($FFFFF62A).w
+ move.w sr,-(sp)
+ movem.l d0-d4/a0-a1,-(sp)
+ lea ($FFFF7D50).l,a0
+ move.w ($FFFFFE04).w,d0
+ cmp.w (a0),d0
+ beq.w checkReady
+ addq.w #1,($FFFF7D70).l
+ move.w d0,(a0)
+ move.w ($FFFFFE0E).w,2(a0)
+ move.w ($C00008).l,4(a0)
+ move.w #$FFFF,6(a0)
+ clr.w 8(a0)
+ clr.w 10(a0)
+ clr.w 12(a0)
+ clr.w 14(a0)
+ clr.w 16(a0)
+ move.w ($FFFF7B94).l,18(a0)
+ move.w ($FFFF7BCE).l,20(a0)
+ move.w ($A15128).l,22(a0)
+ move.w ($A1512A).l,24(a0)
+ clr.w 26(a0)
+ move.w ($A1518A).l,28(a0)
+ tst.w 18(a0)
+ bne.s initialized
+ tst.w 20(a0)
+ bne.s initialized
+ lea ($FFFF3C00).l,a1
+ moveq #1,d4
+scan:
+ move.w (a1),d1
+ andi.w #$80D4,d1
+ cmpi.w #$14,d1
+ bne.s next
+ move.w 2(a1),d1
+ cmp.w ($FFFF7B84).l,d1
+ bne.s next
+ move.w a1,8(a0)
+ move.w (a1),10(a0)
+ move.w 4(a1),12(a0)
+ move.w 2(a1),14(a0)
+ bra.s initialized
+next:
+ lea ($FFFF4E00).l,a1
+ dbf d4,scan
+initialized:
+ addq.w #1,($FFFF7D70).l
+checkReady:
+ tst.w 8(a0)
+ beq.s done
+ cmpi.w #$FFFF,6(a0)
+ bne.s done
+ move.w ($A1512A).l,d0
+ move.w d0,d1
+ andi.w #$FFF0,d1
+ cmpi.w #$7000,d1
+ bne.s done
+ move.w 12(a0),d1
+ andi.w #7,d1
+ add.w d1,d1
+ move.w d0,d2
+ andi.w #$E,d2
+ cmp.w d1,d2
+ bne.s done
+ addq.w #1,($FFFF7D70).l
+ move.w ($C00008).l,6(a0)
+ move.w d0,16(a0)
+ move.w ($FFFFFE0E).w,26(a0)
+ move.w ($A1518A).l,30(a0)
+ addq.w #1,($FFFF7D70).l
+done:
+ movem.l (sp)+,d0-d4/a0-a1
+ move.w (sp)+,ccr
+ rts

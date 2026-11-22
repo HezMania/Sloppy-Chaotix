@@ -1,0 +1,4 @@
+exec((__import__('pathlib').Path.cwd()/'TEMPfolder/integrate_cttz.py').read_text().split("edit('Constants.asm'")[0])
+edit('sonic.asm',[('        include "_inc/CTTZ Config.asm"\n        include "_inc/CTTZ Objects.asm"',''),('        include "_inc/CTTZ Archive.asm"','        include "_inc/CTTZ Config.asm"\n        include "_inc/CTTZ Objects.asm"\n        include "_inc/CTTZ Archive.asm"'),('S3K_DriverImage:\tincbin','        include "_inc/CTTZ Low Archive.asm"\nS3K_DriverImage:\tincbin')])
+edit('_inc/CTTZ Config.asm',[(name+':',name+'Impl:')for name in ('CTTZ_VariantOffset','CTTZ_GetHeader','CTTZ_LoadArt','CTTZ_GetObjectList')])
+p=r/'_inc/SSZ Config.asm';s=p.read_bytes().decode('latin1');s+='\r\n'+'\r\n'.join(name+':\r\n        jmp ('+name+'Impl).l'for name in ('CTTZ_VariantOffset','CTTZ_GetHeader','CTTZ_LoadArt','CTTZ_GetObjectList'))+'\r\n';p.write_bytes(s.encode('latin1'))

@@ -1,0 +1,2641 @@
+00000000                      ; PIC Egg Barrier polygon rasterizer. Records carry the original vertices.
+00000000                      ; r1=last vertex record; r0=tag, r2=bank, r3=frame origin, r4=rect counter.
+00000000                              include "32x/generated/boss-bbz-runtime.asm"
+00000000 =060373DC            EggDecodePoseAddress: equ $060373DC
+00000000 =2603669C            EggRingPhaseAddress: equ $2603669C
+00000000 =260025C4            EggCameraAddress: equ $260025C4
+00000000 =0602EFDC            EggModelsAddress: equ $0602EFDC
+00000000 =2602D9B4            EggObjectFrameAddress: equ $2602D9B4
+00000000 =2602D6B0            EggObjectCountAddress: equ $2602D6B0
+00000000 =2600257C            EggPackedFrameAddress: equ $2600257C
+00000000 =2603D630            EggBucketsAddress: equ $2603D630
+00000000 =2603DA70            EggBucketsReadyAddress: equ $2603DA70
+00000000 =06013088            BossParticlePoolAddress: equ $06013088
+00000000 =060377AC            BossCacheFirstBaseAddress: equ $060377AC
+00000000 =060377B0            BossCacheFirstBytesAddress: equ $060377B0
+00000000 =060377B8            BossCacheCapacityAddress: equ $060377B8
+00000000 =060375A0            BossCacheCountAddress: equ $060375A0
+00000000 =060375A4            BossCacheEndAddress: equ $060375A4
+00000000 =060377A8            BossCacheFirstEndAddress: equ $060377A8
+00000000 =2602D6A0            BossObjectWorkerStatusAddress: equ $2602D6A0
+00000000 =00000000            BossKaiPacked: equ 0
+00000000 =00000000            EggMasterMode: equ 0
+00000000 =00000000            EggSerializeVDP: equ 0
+00000000 =00000000            BossRowCodec: equ 0
+00000000 =00000070            EggSplitY: equ 112
+00000000                              org 0
+00000000                      EggBankInit:
+00000000 501E                         mov.l @(56,r1),r0
+00000002 301C                         add r1,r0
+00000004 E2FF                         mov #-1,r2
+00000006 2022                         mov.l r2,@r0
+00000008 000B                         rts
+0000000A 0009                         nop
+0000000C                      EggPalette:
+0000000C 2F66                         mov.l r6,@-r15
+0000000E 2F76                         mov.l r7,@-r15
+00000010 2F86                         mov.l r8,@-r15
+00000012 2F96                         mov.l r9,@-r15
+00000014 6713                         mov r1,r7
+00000016 507E                         mov.l @(56,r7),r0
+00000018 307C                         add r7,r0
+0000001A 6202                         mov.l @r0,r2
+0000001C 4211                         cmp/pz r2
+0000001E 8900                         bt BossPaletteDelta
+00000020 E200                         mov #0,r2
+00000022 2022                         mov.l r2,@r0
+00000024 4F22                         sts.l pr,@-r15
+00000026 5078                         mov.l @(32,r7),r0
+00000028 307C                         add r7,r0
+0000002A D100                         mov.l #BossDissolveInit-EggBankInit,r1
+0000002C 301C                         add r1,r0
+0000002E 400B                         jsr @r0
+00000030 0009                         nop
+00000032 4F26                         lds.l @r15+,pr
+00000034 5172                         mov.l @(8,r7),r1
+00000036 317C                         add r7,r1
+00000038 D200                         mov.l #$20004200,r2
+0000003A E360                         mov #96,r3
+0000003C D400                         mov.l #$2000410A,r4
+0000003E 9500                         mov.w #$2000,r5
+00000040                      BossPaletteInitial:
+00000040 6041                         mov.w @r4,r0
+00000042 2058                         tst r5,r0
+00000044 89FC                         bt BossPaletteInitial
+00000046 6015                         mov.w @r1+,r0
+00000048 2201                         mov.w r0,@r2
+0000004A 7202                         add #2,r2
+0000004C 4310                         dt r3
+0000004E 8BF7                         bf BossPaletteInitial
+00000050                      BossPaletteDelta:
+00000050 587C                         mov.l @(48,r7),r8
+00000052 387C                         add r7,r8
+00000054 D000                         mov.l #EggObjectCountAddress,r0
+00000056 6902                         mov.l @r0,r9
+00000058 D600                         mov.l #EggObjectFrameAddress,r6
+0000005A D400                         mov.l #$2000410A,r4
+0000005C 9500                         mov.w #$2000,r5
+0000005E 2998                         tst r9,r9
+00000060 8900                         bt BossPaletteDone
+00000062                      BossPaletteRecord:
+00000062 8562                         mov.w @(4,r6),r0
+00000064 9100                         mov.w #$C021,r1
+00000066 3010                         cmp/eq r1,r0
+00000068 8B00                         bf BossPaletteNext
+0000006A 6061                         mov.w @r6,r0
+0000006C 600C                         extu.b r0,r0
+0000006E 008C                         mov.b @(r0,r8),r0
+00000070 600C                         extu.b r0,r0
+00000072 2008                         tst r0,r0
+00000074 8900                         bt BossPaletteNext
+00000076 E15F                         mov #95,r1
+00000078 3016                         cmp/hi r1,r0
+0000007A 8900                         bt BossPaletteNext
+0000007C 4000                         shll r0
+0000007E D200                         mov.l #$20004200,r2
+00000080 320C                         add r0,r2
+00000082                      BossPaletteWait:
+00000082 6041                         mov.w @r4,r0
+00000084 2058                         tst r5,r0
+00000086 89FC                         bt BossPaletteWait
+00000088 8561                         mov.w @(2,r6),r0
+0000008A 2201                         mov.w r0,@r2
+0000008C                      BossPaletteNext:
+0000008C 7606                         add #6,r6
+0000008E 4910                         dt r9
+00000090 8BE7                         bf BossPaletteRecord
+00000092                      BossPaletteDone:
+00000092 69F6                         mov.l @r15+,r9
+00000094 68F6                         mov.l @r15+,r8
+00000096 67F6                         mov.l @r15+,r7
+00000098 66F6                         mov.l @r15+,r6
+0000009A 000B                         rts
+0000009C 0009                         nop
+000000A4 0000 0000 0000    +          lits
+000000B8                      EggSpecial:
+000000B8                              ; Optional diagnostic isolates simultaneous SH-2 framebuffer writes.
+000000B8                              ; Production builds retain the parallel top/bottom renderer.
+000000B8 4F22                         sts.l pr,@-r15
+000000BA 6503                         mov r0,r5
+000000BC D000                         mov.l #EggSpecial,r0
+000000BE 3708                         sub r0,r7
+000000C0 D000                         mov.l #KState,r0
+000000C2 307C                         add r7,r0
+000000C4 6E03                         mov r0,r14
+000000C6 1E7E                         mov.l r7,@(56,r14)
+000000C8 2E32                         mov.l r3,@r14
+000000CA 1E4C                         mov.l r4,@(48,r14)
+000000CC 502E                         mov.l @(56,r2),r0
+000000CE 302C                         add r2,r0
+000000D0 7004                         add #4,r0
+000000D2 D300                         mov.l #$20000000,r3
+000000D4 203B                         or r3,r0
+000000D6 1E03                         mov.l r0,@(12,r14)
+000000D8 6053                         mov r5,r0
+000000DA C9FF                         and #255,r0
+000000DC 8820                         cmp/eq #32,r0
+000000DE 8B00                         bf EggNotRing
+000000E0 A000                         bra EggRing
+000000E2 0009                         nop
+000000E4                      EggNotRing:
+000000E4 8821                         cmp/eq #33,r0
+000000E6 8B00                         bf BossNotPalette
+000000E8 A000                         bra KReturn
+000000EA 0009                         nop
+000000EC                      BossNotPalette:
+000000EC 8826                         cmp/eq #38,r0
+000000EE 8B00                         bf BossNotCompactRect
+000000F0 D000                         mov.l #BossCompactRect,r0
+000000F2 307C                         add r7,r0
+000000F4 402B                         jmp @r0
+000000F6 0009                         nop
+000000F8                      BossNotCompactRect:
+000000F8 8822                         cmp/eq #34,r0
+000000FA 8B00                         bf BossNotViewport
+000000FC A000                         bra BossViewport
+000000FE 0009                         nop
+00000100                      BossNotViewport:
+00000100 8824                         cmp/eq #36,r0
+00000102 8B00                         bf BossNotParticleTick
+00000104 D000                         mov.l #BossDissolveTick,r0
+00000106 307C                         add r7,r0
+00000108 402B                         jmp @r0
+0000010A 0009                         nop
+0000010C                      BossNotParticleTick:
+0000010C 8825                         cmp/eq #37,r0
+0000010E 8B00                         bf BossNotDissolve
+00000110 D000                         mov.l #BossDissolveSpawn,r0
+00000112 307C                         add r7,r0
+00000114 402B                         jmp @r0
+00000116 0009                         nop
+00000118                      BossNotDissolve:
+00000118 C880                         tst #128,r0
+0000011A 8900                         bt BossFlatColor
+0000011C A000                         bra EggScaled
+0000011E 0009                         nop
+00000120                      BossFlatColor:
+00000120 502E                         mov.l @(56,r2),r0
+00000122 302C                         add r2,r0
+00000124 7004                         add #4,r0
+00000126 D300                         mov.l #$20000000,r3
+00000128 203B                         or r3,r0
+0000012A 1E03                         mov.l r0,@(12,r14)
+0000012C 502C                         mov.l @(48,r2),r0
+0000012E 302C                         add r2,r0
+00000130 6203                         mov r0,r2
+00000132 6053                         mov r5,r0
+00000134 C97F                         and #127,r0
+00000136 002C                         mov.b @(r0,r2),r0
+00000138 600C                         extu.b r0,r0
+0000013A 1E01                         mov.l r0,@(4,r14)
+0000013C 6053                         mov r5,r0
+0000013E 4019                         shlr8 r0
+00000140 C903                         and #3,r0
+00000142 8803                         cmp/eq #3,r0
+00000144 8B00                         bf BossFlatVertices
+00000146 A000                         bra EggMeshTransform
+00000148 0009                         nop
+0000014A                      BossFlatVertices:
+0000014A                      EggFlatVertices:
+0000014A 6811                         mov.w @r1,r8
+0000014C 506A                         mov.l @(40,r6),r0
+0000014E 3808                         sub r0,r8
+00000150 8511                         mov.w @(2,r1),r0
+00000152 6903                         mov r0,r9
+00000154 506B                         mov.l @(44,r6),r0
+00000156 3908                         sub r0,r9
+00000158 6053                         mov r5,r0
+0000015A 4019                         shlr8 r0
+0000015C C903                         and #3,r0
+0000015E 7003                         add #3,r0
+00000160 1E0A                         mov.l r0,@(40,r14)
+00000162 6503                         mov r0,r5
+00000164 70FF                         add #-1,r0
+00000166 E206                         mov #6,r2
+00000168 220F                         muls.w r0,r2
+0000016A 001A                         sts macl,r0
+0000016C 3108                         sub r0,r1
+0000016E                      EggVerticesInit:
+0000016E D000                         mov.l #KVertices,r0
+00000170 307C                         add r7,r0
+00000172 6B03                         mov r0,r11
+00000174 1E0B                         mov.l r0,@(44,r14)
+00000176 9000                         mov.w #32767,r0
+00000178 1E04                         mov.l r0,@(16,r14)
+0000017A 1E05                         mov.l r0,@(20,r14)
+0000017C 600B                         neg r0,r0
+0000017E 1E06                         mov.l r0,@(24,r14)
+00000180 1E07                         mov.l r0,@(28,r14)
+00000182                      EggReadVertex:
+00000182 6011                         mov.w @r1,r0
+00000184 3088                         sub r8,r0
+00000186 2B02                         mov.l r0,@r11
+00000188 52E4                         mov.l @(16,r14),r2
+0000018A 3023                         cmp/ge r2,r0
+0000018C 8900                         bt EggLeftReady
+0000018E 1E04                         mov.l r0,@(16,r14)
+00000190                      EggLeftReady:
+00000190 52E6                         mov.l @(24,r14),r2
+00000192 3203                         cmp/ge r0,r2
+00000194 8900                         bt EggRightReady
+00000196 1E06                         mov.l r0,@(24,r14)
+00000198                      EggRightReady:
+00000198 8511                         mov.w @(2,r1),r0
+0000019A 3098                         sub r9,r0
+0000019C 1B01                         mov.l r0,@(4,r11)
+0000019E 52E5                         mov.l @(20,r14),r2
+000001A0 3023                         cmp/ge r2,r0
+000001A2 8900                         bt EggTopReady
+000001A4 1E05                         mov.l r0,@(20,r14)
+000001A6                      EggTopReady:
+000001A6 52E7                         mov.l @(28,r14),r2
+000001A8 3203                         cmp/ge r0,r2
+000001AA 8900                         bt EggBottomReady
+000001AC 1E07                         mov.l r0,@(28,r14)
+000001AE                      EggBottomReady:
+000001AE 7B08                         add #8,r11
+000001B0 7106                         add #6,r1
+000001B2 4510                         dt r5
+000001B4 8BE5                         bf EggReadVertex
+000001B6 A000                         bra EggUnionStart
+000001B8 0009                         nop
+000001BA 0000 0000 0000    +          lits
+000001D8                      EggUnionStart:
+000001D8 64E3                         mov r14,r4
+000001DA 7450                         add #80,r4
+000001DC 50E4                         mov.l @(16,r14),r0
+000001DE 4011                         cmp/pz r0
+000001E0 8900                         bt BossDirtyLeft
+000001E2 E000                         mov #0,r0
+000001E4                      BossDirtyLeft:
+000001E4 2402                         mov.l r0,@r4
+000001E6 50E6                         mov.l @(24,r14),r0
+000001E8 9200                         mov.w #319,r2
+000001EA 3027                         cmp/gt r2,r0
+000001EC 8B00                         bf BossDirtyRight
+000001EE 6023                         mov r2,r0
+000001F0                      BossDirtyRight:
+000001F0 1402                         mov.l r0,@(8,r4)
+000001F2 6242                         mov.l @r4,r2
+000001F4 3207                         cmp/gt r0,r2
+000001F6 8B00                         bf BossDirtyXVisible
+000001F8 A000                         bra KReturn
+000001FA 0009                         nop
+000001FC                      BossDirtyXVisible:
+000001FC 50E5                         mov.l @(20,r14),r0
+000001FE 4011                         cmp/pz r0
+00000200 8900                         bt BossDirtyTop
+00000202 E000                         mov #0,r0
+00000204                      BossDirtyTop:
+00000204 1401                         mov.l r0,@(4,r4)
+00000206 50E7                         mov.l @(28,r14),r0
+00000208 9200                         mov.w #223,r2
+0000020A 3027                         cmp/gt r2,r0
+0000020C 8B00                         bf BossDirtyBottom
+0000020E 6023                         mov r2,r0
+00000210                      BossDirtyBottom:
+00000210 1403                         mov.l r0,@(12,r4)
+00000212 5241                         mov.l @(4,r4),r2
+00000214 3207                         cmp/gt r0,r2
+00000216 8B00                         bf BossDirtyVisible
+00000218 A000                         bra KReturn
+0000021A 0009                         nop
+0000021C                      BossDirtyVisible:
+0000021C                              ; All shield pieces share one union dirty rectangle. Clearing their
+0000021C                              ; overlapping boxes individually costs more than drawing the shield.
+0000021C 50E3                         mov.l @(12,r14),r0
+0000021E 6102                         mov.l @r0,r1
+00000220 2118                         tst r1,r1
+00000222 8900                         bt EggNewRect
+00000224 6512                         mov.l @r1,r5
+00000226 5212                         mov.l @(8,r1),r2
+00000228 4229                         shlr16 r2
+0000022A 325C                         add r5,r2
+0000022C 72FF                         add #-1,r2
+0000022E 5042                         mov.l @(8,r4),r0
+00000230 3203                         cmp/ge r0,r2
+00000232 8900                         bt EggUnionRight
+00000234 6203                         mov r0,r2
+00000236                      EggUnionRight:
+00000236 6042                         mov.l @r4,r0
+00000238 3053                         cmp/ge r5,r0
+0000023A 8900                         bt EggUnionLeft
+0000023C 6503                         mov r0,r5
+0000023E                      EggUnionLeft:
+0000023E 2152                         mov.l r5,@r1
+00000240 3258                         sub r5,r2
+00000242 7201                         add #1,r2
+00000244 5511                         mov.l @(4,r1),r5
+00000246 5312                         mov.l @(8,r1),r3
+00000248 633D                         extu.w r3,r3
+0000024A 335C                         add r5,r3
+0000024C 73FF                         add #-1,r3
+0000024E 5043                         mov.l @(12,r4),r0
+00000250 3303                         cmp/ge r0,r3
+00000252 8900                         bt EggUnionBottom
+00000254 6303                         mov r0,r3
+00000256                      EggUnionBottom:
+00000256 5041                         mov.l @(4,r4),r0
+00000258 3053                         cmp/ge r5,r0
+0000025A 8900                         bt EggUnionTop
+0000025C 6503                         mov r0,r5
+0000025E                      EggUnionTop:
+0000025E 1151                         mov.l r5,@(4,r1)
+00000260 3358                         sub r5,r3
+00000262 7301                         add #1,r3
+00000264 4228                         shll16 r2
+00000266 223B                         or r3,r2
+00000268 1122                         mov.l r2,@(8,r1)
+0000026A A000                         bra EggRectReady
+0000026C 0009                         nop
+0000026E                      EggNewRect:
+0000026E 5165                         mov.l @(20,r6),r1
+00000270 50E3                         mov.l @(12,r14),r0
+00000272 2012                         mov.l r1,@r0
+00000274 6042                         mov.l @r4,r0
+00000276 2102                         mov.l r0,@r1
+00000278 52E6                         mov.l @(24,r14),r2
+0000027A 3208                         sub r0,r2
+0000027C 7201                         add #1,r2
+0000027E 5041                         mov.l @(4,r4),r0
+00000280 1101                         mov.l r0,@(4,r1)
+00000282 53E7                         mov.l @(28,r14),r3
+00000284 3308                         sub r0,r3
+00000286 7301                         add #1,r3
+00000288 4228                         shll16 r2
+0000028A 223B                         or r3,r2
+0000028C 1122                         mov.l r2,@(8,r1)
+0000028E 710C                         add #12,r1
+00000290 1615                         mov.l r1,@(20,r6)
+00000292 51EC                         mov.l @(48,r14),r1
+00000294 6012                         mov.l @r1,r0
+00000296 7001                         add #1,r0
+00000298 2102                         mov.l r0,@r1
+0000029A                      EggRectReady:
+0000029A 50E1                         mov.l @(4,r14),r0
+0000029C 4011                         cmp/pz r0
+0000029E 8900                         bt EggPolygonDraw
+000002A0 50EE                         mov.l @(56,r14),r0
+000002A2 D100                         mov.l #BossPublishScaled,r1
+000002A4 310C                         add r0,r1
+000002A6 410B                         jsr @r1
+000002A8 0009                         nop
+000002AA A000                         bra EggDrawScaled
+000002AC 0009                         nop
+000002AE                      EggPolygonDraw:
+000002AE 55E1                         mov.l @(4,r14),r5
+000002B0 6053                         mov r5,r0
+000002B2 4018                         shll8 r0
+000002B4 250B                         or r0,r5
+000002B6 6053                         mov r5,r0
+000002B8 4028                         shll16 r0
+000002BA 250B                         or r0,r5
+000002BC 57E5                         mov.l @(20,r14),r7
+000002BE 58E7                         mov.l @(28,r14),r8
+000002C0 3780                         cmp/eq r8,r7
+000002C2 8B00                         bf EggWalkNonFlat
+000002C4 E070                         mov #EggSplitY,r0
+000002C6 3703                         cmp/ge r0,r7
+000002C8 8900                         bt EggHorizontalHalfReady
+000002CA A000                         bra KReturn
+000002CC 0009                         nop
+000002CE                      EggHorizontalHalfReady:
+000002CE 4711                         cmp/pz r7
+000002D0 8900                         bt EggContinueReturn1
+000002D2 A000                         bra KReturn
+000002D4 0009                         nop
+000002D6                      EggContinueReturn1:
+000002D6 9000                         mov.w #223,r0
+000002D8 3073                         cmp/ge r7,r0
+000002DA 8900                         bt EggContinueReturn2
+000002DC A000                         bra KReturn
+000002DE 0009                         nop
+000002E0                      EggContinueReturn2:
+000002E0 52E4                         mov.l @(16,r14),r2
+000002E2 53E6                         mov.l @(24,r14),r3
+000002E4 A000                         bra KFillClip
+000002E6 0009                         nop
+000002E8                      EggWalkNonFlat:
+000002E8 51EB                         mov.l @(44,r14),r1
+000002EA 52EA                         mov.l @(40,r14),r2
+000002EC 6313                         mov r1,r3
+000002EE 9400                         mov.w #32767,r4
+000002F0                      EggFindTop:
+000002F0 5011                         mov.l @(4,r1),r0
+000002F2 3043                         cmp/ge r4,r0
+000002F4 8900                         bt EggTopNext
+000002F6 6403                         mov r0,r4
+000002F8 6313                         mov r1,r3
+000002FA                      EggTopNext:
+000002FA 7108                         add #8,r1
+000002FC 4210                         dt r2
+000002FE 8BF7                         bf EggFindTop
+00000300 50EB                         mov.l @(44,r14),r0
+00000302 DC00                         mov.l #EggEdges-KVertices,r12
+00000304 3C0C                         add r0,r12
+00000306 6DC3                         mov r12,r13
+00000308 7D14                         add #20,r13
+0000030A 2C32                         mov.l r3,@r12
+0000030C 2D32                         mov.l r3,@r13
+0000030E E008                         mov #8,r0
+00000310 1C01                         mov.l r0,@(4,r12)
+00000312 600B                         neg r0,r0
+00000314 1D01                         mov.l r0,@(4,r13)
+00000316 4711                         cmp/pz r7
+00000318 8900                         bt EggWalkTopClipped
+0000031A E700                         mov #0,r7
+0000031C                      EggWalkTopClipped:
+0000031C E070                         mov #EggSplitY,r0
+0000031E 3703                         cmp/ge r0,r7
+00000320 8900                         bt EggSlaveTopReady
+00000322 6703                         mov r0,r7
+00000324                      EggSlaveTopReady:
+00000324 9000                         mov.w #223,r0
+00000326 3083                         cmp/ge r8,r0
+00000328 8900                         bt EggWalkBottomClipped
+0000032A 6803                         mov r0,r8
+0000032C                      EggWalkBottomClipped:
+0000032C 3787                         cmp/gt r8,r7
+0000032E 8B00                         bf EggContinueReturn3
+00000330 A000                         bra KReturn
+00000332 0009                         nop
+00000334                      EggContinueReturn3:
+00000334 61C3                         mov r12,r1
+00000336 B000                         bsr EggWalkEdge
+00000338 0009                         nop
+0000033A 61D3                         mov r13,r1
+0000033C B000                         bsr EggWalkEdge
+0000033E 0009                         nop
+00000340 59C3                         mov.l @(12,r12),r9
+00000342 5BC4                         mov.l @(16,r12),r11
+00000344 5AD3                         mov.l @(12,r13),r10
+00000346 54D4                         mov.l @(16,r13),r4
+00000348 A000                         bra KFillRow
+0000034A 0009                         nop
+00000354 0000 0000 0000    +          lits
+0000035C                      ; Advance one convex-polygon edge to the current row. Original Q16 rounding.
+0000035C                      EggWalkEdge:
+0000035C 6212                         mov.l @r1,r2
+0000035E 5311                         mov.l @(4,r1),r3
+00000360 332C                         add r2,r3
+00000362 54EB                         mov.l @(44,r14),r4
+00000364 3342                         cmp/hs r4,r3
+00000366 8900                         bt EggWalkEndCheck
+00000368 50EA                         mov.l @(40,r14),r0
+0000036A 4008                         shll2 r0
+0000036C 4000                         shll r0
+0000036E 330C                         add r0,r3
+00000370                      EggWalkEndCheck:
+00000370 50EA                         mov.l @(40,r14),r0
+00000372 4008                         shll2 r0
+00000374 4000                         shll r0
+00000376 304C                         add r4,r0
+00000378 3302                         cmp/hs r0,r3
+0000037A 8B00                         bf EggWalkWrapped
+0000037C 6343                         mov r4,r3
+0000037E                      EggWalkWrapped:
+0000037E 2132                         mov.l r3,@r1
+00000380 5921                         mov.l @(4,r2),r9
+00000382 5A31                         mov.l @(4,r3),r10
+00000384 3A98                         sub r9,r10
+00000386 4A15                         cmp/pl r10
+00000388 8BE8                         bf EggWalkEdge
+0000038A 6B32                         mov.l @r3,r11
+0000038C 6222                         mov.l @r2,r2
+0000038E 3B28                         sub r2,r11
+00000390 50EB                         mov.l @(44,r14),r0
+00000392 D300                         mov.l #EggReciprocal-KVertices,r3
+00000394 330C                         add r0,r3
+00000396 60A3                         mov r10,r0
+00000398 4008                         shll2 r0
+0000039A 033E                         mov.l @(r0,r3),r3
+0000039C 33BD                         dmuls.l r11,r3
+0000039E 031A                         sts macl,r3
+000003A0 1134                         mov.l r3,@(16,r1)
+000003A2 3A9C                         add r9,r10
+000003A4 11A2                         mov.l r10,@(8,r1)
+000003A6 6073                         mov r7,r0
+000003A8 3098                         sub r9,r0
+000003AA 330D                         dmuls.l r0,r3
+000003AC 001A                         sts macl,r0
+000003AE 4228                         shll16 r2
+000003B0 320C                         add r0,r2
+000003B2 1123                         mov.l r2,@(12,r1)
+000003B4 000B                         rts
+000003B6 0009                         nop
+000003B8 0000 0000                    lits
+000003BC                      KFillRow:
+000003BC 50C2                         mov.l @(8,r12),r0
+000003BE 3707                         cmp/gt r0,r7
+000003C0 8B00                         bf EggLeftEdgeReady
+000003C2 2FA6                         mov.l r10,@-r15
+000003C4 2F46                         mov.l r4,@-r15
+000003C6 61C3                         mov r12,r1
+000003C8 BFC8                         bsr EggWalkEdge
+000003CA 0009                         nop
+000003CC 59C3                         mov.l @(12,r12),r9
+000003CE 5BC4                         mov.l @(16,r12),r11
+000003D0 64F6                         mov.l @r15+,r4
+000003D2 6AF6                         mov.l @r15+,r10
+000003D4                      EggLeftEdgeReady:
+000003D4 50D2                         mov.l @(8,r13),r0
+000003D6 3707                         cmp/gt r0,r7
+000003D8 8B00                         bf EggRightEdgeReady
+000003DA 2F96                         mov.l r9,@-r15
+000003DC 2FB6                         mov.l r11,@-r15
+000003DE 61D3                         mov r13,r1
+000003E0 BFBC                         bsr EggWalkEdge
+000003E2 0009                         nop
+000003E4 5AD3                         mov.l @(12,r13),r10
+000003E6 54D4                         mov.l @(16,r13),r4
+000003E8 6BF6                         mov.l @r15+,r11
+000003EA 69F6                         mov.l @r15+,r9
+000003EC                      EggRightEdgeReady:
+000003EC 6299                         swap.w r9,r2
+000003EE 622F                         exts.w r2,r2
+000003F0 63A9                         swap.w r10,r3
+000003F2 633F                         exts.w r3,r3
+000003F4 3323                         cmp/ge r2,r3
+000003F6 8900                         bt EggWalkSorted
+000003F8 6023                         mov r2,r0
+000003FA 6233                         mov r3,r2
+000003FC 6303                         mov r0,r3
+000003FE                      EggWalkSorted:
+000003FE                      KFillClip:
+000003FE 4211                         cmp/pz r2
+00000400 8900                         bt KFillLeftReady
+00000402 E200                         mov #0,r2
+00000404                      KFillLeftReady:
+00000404 50EE                         mov.l @(56,r14),r0
+00000406 D100                         mov.l #BossClipState,r1
+00000408 310C                         add r0,r1
+0000040A 6012                         mov.l @r1,r0
+0000040C 3203                         cmp/ge r0,r2
+0000040E 8900                         bt BossClipLeftReady
+00000410 6203                         mov r0,r2
+00000412                      BossClipLeftReady:
+00000412 5011                         mov.l @(4,r1),r0
+00000414 3033                         cmp/ge r3,r0
+00000416 8900                         bt BossClipRightReady
+00000418 6303                         mov r0,r3
+0000041A                      BossClipRightReady:
+0000041A 5012                         mov.l @(8,r1),r0
+0000041C 3703                         cmp/ge r0,r7
+0000041E 8B00                         bf KFillNext
+00000420 5013                         mov.l @(12,r1),r0
+00000422 3073                         cmp/ge r7,r0
+00000424 8B00                         bf KFillNext
+00000426                      
+00000426 9000                         mov.w #319,r0
+00000428 3033                         cmp/ge r3,r0
+0000042A 8900                         bt KFillRightReady
+0000042C 6303                         mov r0,r3
+0000042E                      KFillRightReady:
+0000042E 3237                         cmp/gt r3,r2
+00000430 8900                         bt KFillNext
+00000432 6073                         mov r7,r0
+00000434 4018                         shll8 r0
+00000436 4000                         shll r0
+00000438 302C                         add r2,r0
+0000043A 61E2                         mov.l @r14,r1
+0000043C 301C                         add r1,r0
+0000043E 3328                         sub r2,r3
+00000440 7301                         add #1,r3
+00000442                      KFillSpan:
+00000442 6103                         mov r0,r1
+00000444 C801                         tst #1,r0
+00000446 8900                         bt KFillPairs
+00000448 2150                         mov.b r5,@r1
+0000044A 7101                         add #1,r1
+0000044C 73FF                         add #-1,r3
+0000044E                      KFillPairs:
+0000044E 6013                         mov r1,r0
+00000450 C802                         tst #2,r0
+00000452 8900                         bt KLongSetup
+00000454 E002                         mov #2,r0
+00000456 3302                         cmp/hs r0,r3
+00000458 8B00                         bf KFillTail
+0000045A 2151                         mov.w r5,@r1
+0000045C 7102                         add #2,r1
+0000045E 73FE                         add #-2,r3
+00000460                      KLongSetup:
+00000460 E010                         mov #16,r0
+00000462 3302                         cmp/hs r0,r3
+00000464 8B00                         bf KLongTail
+00000466                      KLong16:
+00000466 2152                         mov.l r5,@r1
+00000468 1151                         mov.l r5,@(4,r1)
+0000046A 1152                         mov.l r5,@(8,r1)
+0000046C 1153                         mov.l r5,@(12,r1)
+0000046E 7110                         add #16,r1
+00000470 73F0                         add #-16,r3
+00000472 3302                         cmp/hs r0,r3
+00000474 89F7                         bt KLong16
+00000476                      KLongTail:
+00000476 E004                         mov #4,r0
+00000478 3302                         cmp/hs r0,r3
+0000047A 8B00                         bf KWordTail
+0000047C                      KLong4:
+0000047C 2152                         mov.l r5,@r1
+0000047E 7104                         add #4,r1
+00000480 73FC                         add #-4,r3
+00000482 3302                         cmp/hs r0,r3
+00000484 89FA                         bt KLong4
+00000486                      KWordTail:
+00000486 E002                         mov #2,r0
+00000488 3302                         cmp/hs r0,r3
+0000048A 8B00                         bf KFillTail
+0000048C 2151                         mov.w r5,@r1
+0000048E 7102                         add #2,r1
+00000490 73FE                         add #-2,r3
+00000492                      KFillTail:
+00000492 2338                         tst r3,r3
+00000494 8900                         bt KFillNext
+00000496 2150                         mov.b r5,@r1
+00000498                      KFillNext:
+00000498 3783                         cmp/ge r8,r7
+0000049A 8B00                         bf EggMoreRows
+0000049C A000                         bra KReturn
+0000049E 0009                         nop
+000004A0                      EggMoreRows:
+000004A0 39BC                         add r11,r9
+000004A2 3A4C                         add r4,r10
+000004A4 7701                         add #1,r7
+000004A6 AF89                         bra KFillRow
+000004A8 0009                         nop
+000004AA                      KReturn:
+000004AA 50EE                         mov.l @(56,r14),r0
+000004AC D100                         mov.l #BossWaitScaled,r1
+000004AE 310C                         add r0,r1
+000004B0 410B                         jsr @r1
+000004B2 0009                         nop
+000004B4 E100                         mov #0,r1
+000004B6 4F26                         lds.l @r15+,pr
+000004B8 000B                         rts
+000004BA 0009                         nop
+000004C0 0000 0000 0000    +          lits
+000004C8                              cnop 0,4
+000004C8 0000 0000 0000    +  KState: dcb.l 24,0
+00000528 0000 0000 0000    +  KVertices: dcb.l 32,0
+000005A8 0000 0000 0000    +  EggEdges: dcb.l 10,0
+000005D0                      
+000005D0                      ; Fixed 16x16 common-ring views, padded for five aligned overwrite stores.
+000005D0                      ; No source-art DMA or palette conversion is performed during gameplay.
+000005D0                      BossViewport:
+000005D0 57EE                         mov.l @(56,r14),r7
+000005D2 D800                         mov.l #BossClipState,r8
+000005D4 387C                         add r7,r8
+000005D6 6913                         mov r1,r9
+000005D8 79FA                         add #-6,r9
+000005DA 6091                         mov.w @r9,r0
+000005DC 2802                         mov.l r0,@r8
+000005DE 8591                         mov.w @(2,r9),r0
+000005E0 1802                         mov.l r0,@(8,r8)
+000005E2 6011                         mov.w @r1,r0
+000005E4 1801                         mov.l r0,@(4,r8)
+000005E6 8511                         mov.w @(2,r1),r0
+000005E8 1803                         mov.l r0,@(12,r8)
+000005EA AF5E                         bra KReturn
+000005EC 0009                         nop
+000005EE 0000                         cnop 0,4
+000005F0 0000 0000 0000    +  BossClipState: dc.l 0,319,0,223
+00000600                      EggRing:
+00000600 D000                         mov.l #EggRingPhaseAddress,r0
+00000602 6002                         mov.l @r0,r0
+00000604 C907                         and #7,r0
+00000606 7033                         add #51,r0
+00000608 CB80                         or #128,r0
+0000060A 6503                         mov r0,r5
+0000060C 57EE                         mov.l @(56,r14),r7
+0000060E D100                         mov.l #BossRingScale,r1
+00000610 317C                         add r7,r1
+00000612 7106                         add #6,r1
+00000614 A000                         bra EggScaled
+00000616 0009                         nop
+00000618                              cnop 0,4
+00000618 0100 0100 C001       BossRingScale: dc.w 256,256,$C001
+0000061E 0000                         cnop 0,4
+00000620                      EggClear:
+00000620 2338                         tst r3,r3
+00000622 8B00                         bf EggOrdinaryClear
+00000624 D200                         mov.l #EggMasterEntry-EggClear,r2
+00000626 320C                         add r0,r2
+00000628 422B                         jmp @r2
+0000062A 0009                         nop
+0000062C                      EggOrdinaryClear:
+0000062C 501E                         mov.l @(56,r1),r0
+0000062E 301C                         add r1,r0
+00000630 D500                         mov.l #$20000000,r5
+00000632 205B                         or r5,r0
+00000634 E500                         mov #0,r5
+00000636 1051                         mov.l r5,@(4,r0)
+00000638 2F46                         mov.l r4,@-r15
+0000063A 9100                         mov.w #512,r1
+0000063C 3178                         sub r7,r1
+0000063E E408                         mov #8,r4
+00000640 E000                         mov #0,r0
+00000642                      CTTZClearRow:
+00000642 6573                         mov r7,r5
+00000644 4509                         shlr2 r5
+00000646 3542                         cmp/hs r4,r5
+00000648 8B00                         bf CTTZClearTail
+0000064A                      CTTZClearEight:
+0000064A 2202                         mov.l r0,@r2
+0000064C 1201                         mov.l r0,@(4,r2)
+0000064E 1202                         mov.l r0,@(8,r2)
+00000650 1203                         mov.l r0,@(12,r2)
+00000652 1204                         mov.l r0,@(16,r2)
+00000654 1205                         mov.l r0,@(20,r2)
+00000656 1206                         mov.l r0,@(24,r2)
+00000658 1207                         mov.l r0,@(28,r2)
+0000065A 7220                         add #32,r2
+0000065C 75F8                         add #-8,r5
+0000065E 3542                         cmp/hs r4,r5
+00000660 89F3                         bt CTTZClearEight
+00000662                      CTTZClearTail:
+00000662 2558                         tst r5,r5
+00000664 8900                         bt CTTZClearNext
+00000666                      CTTZClearWord:
+00000666 2202                         mov.l r0,@r2
+00000668 7204                         add #4,r2
+0000066A 4510                         dt r5
+0000066C 8BFB                         bf CTTZClearWord
+0000066E                      CTTZClearNext:
+0000066E 321C                         add r1,r2
+00000670 4310                         dt r3
+00000672 8BE6                         bf CTTZClearRow
+00000674 64F6                         mov.l @r15+,r4
+00000676 000B                         rts
+00000678 0009                         nop
+0000067A 0000 0000 0000    +          lits
+00000690                      
+00000690                      
+00000690                      EggLZDecode:
+00000690                      CTTZLZToken:
+00000690 6074                         mov.b @r7+,r0
+00000692 600C                         extu.b r0,r0
+00000694 6303                         mov r0,r3
+00000696 C90F                         and #15,r0
+00000698 6403                         mov r0,r4
+0000069A 4309                         shlr2 r3
+0000069C 4309                         shlr2 r3
+0000069E 6033                         mov r3,r0
+000006A0 880F                         cmp/eq #15,r0
+000006A2 8B00                         bf CTTZLZLiteralReady
+000006A4 9500                         mov.w #255,r5
+000006A6                      CTTZLZLiteralExtend:
+000006A6 6074                         mov.b @r7+,r0
+000006A8 600C                         extu.b r0,r0
+000006AA 330C                         add r0,r3
+000006AC 3050                         cmp/eq r5,r0
+000006AE 89FA                         bt CTTZLZLiteralExtend
+000006B0                      CTTZLZLiteralReady:
+000006B0 3238                         sub r3,r2
+000006B2 2338                         tst r3,r3
+000006B4 8900                         bt CTTZLZAfterLiteral
+000006B6                      CTTZLZLiteral:
+000006B6 6074                         mov.b @r7+,r0
+000006B8 2B00                         mov.b r0,@r11
+000006BA 7B01                         add #1,r11
+000006BC 4310                         dt r3
+000006BE 8BFA                         bf CTTZLZLiteral
+000006C0                      CTTZLZAfterLiteral:
+000006C0 2228                         tst r2,r2
+000006C2 8900                         bt CTTZLZDone
+000006C4 6074                         mov.b @r7+,r0
+000006C6 650C                         extu.b r0,r5
+000006C8 6074                         mov.b @r7+,r0
+000006CA 600C                         extu.b r0,r0
+000006CC 4018                         shll8 r0
+000006CE 250B                         or r0,r5
+000006D0 69B3                         mov r11,r9
+000006D2 3958                         sub r5,r9
+000006D4 6043                         mov r4,r0
+000006D6 880F                         cmp/eq #15,r0
+000006D8 8B00                         bf CTTZLZMatchReady
+000006DA 9500                         mov.w #255,r5
+000006DC                      CTTZLZMatchExtend:
+000006DC 6074                         mov.b @r7+,r0
+000006DE 600C                         extu.b r0,r0
+000006E0 340C                         add r0,r4
+000006E2 3050                         cmp/eq r5,r0
+000006E4 89FA                         bt CTTZLZMatchExtend
+000006E6                      CTTZLZMatchReady:
+000006E6 7404                         add #4,r4
+000006E8 3248                         sub r4,r2
+000006EA                      CTTZLZMatch:
+000006EA 6094                         mov.b @r9+,r0
+000006EC 2B00                         mov.b r0,@r11
+000006EE 7B01                         add #1,r11
+000006F0 4410                         dt r4
+000006F2 8BFA                         bf CTTZLZMatch
+000006F4 2228                         tst r2,r2
+000006F6 8B00                         bf CTTTZLZTokenContinue
+000006F8                      CTTZLZDone:
+000006F8 000B                         rts
+000006FA 6983                         mov r8,r9
+000006FC                      CTTTZLZTokenContinue:
+000006FC AFC8                         bra CTTZLZToken
+000006FE 0009                         nop
+00000700 0000                         lits
+00000702                      
+00000702                      
+00000702 0000                         cnop 0,4
+00000704 FFFF FFFF            EggPaletteLast: dc.l -1
+00000708 0000 0000            EggUnionRect: dc.l 0
+0000070C                      
+0000070C                              cnop 0,4
+0000070C                      
+0000070C                      EggMeshTransform:
+0000070C AECD                         bra KReturn
+0000070E 0009                         nop
+00000710                              lits
+00000710                      EggScaled:
+00000710 E0FF                         mov #-1,r0
+00000712 1E01                         mov.l r0,@(4,r14)
+00000714                      
+00000714                              ; Cockpit sprites span the CPU split. Finish the top polygon pass
+00000714                              ; before compositing them, so a late polygon cannot cover the pilot.
+00000714 D000                         mov.l #EggBucketsReadyAddress,r0
+00000716                      EggCockpitWaitMaster:
+00000716 6202                         mov.l @r0,r2
+00000718 E302                         mov #2,r3
+0000071A 3230                         cmp/eq r3,r2
+0000071C 8BFB                         bf EggCockpitWaitMaster
+0000071E 57EE                         mov.l @(56,r14),r7
+00000720 E000                         mov #0,r0
+00000722 1E0F                         mov.l r0,@(60,r14)
+00000724 5067                         mov.l @(28,r6),r0
+00000726 1E0F                         mov.l r0,@(60,r14)
+00000728 9000                         mov.w #256,r0
+0000072A 1E02                         mov.l r0,@(8,r14)
+0000072C 1E09                         mov.l r0,@(36,r14)
+0000072E D200                         mov.l #EggObjectFrameAddress,r2
+00000730 3120                         cmp/eq r2,r1
+00000732 8900                         bt BossScaleReady
+00000734 6213                         mov r1,r2
+00000736 72FE                         add #-2,r2
+00000738 6021                         mov.w @r2,r0
+0000073A 9300                         mov.w #$C001,r3
+0000073C 3030                         cmp/eq r3,r0
+0000073E 8B00                         bf BossScaleReady
+00000740 72FC                         add #-4,r2
+00000742 6021                         mov.w @r2,r0
+00000744 1E02                         mov.l r0,@(8,r14)
+00000746 8521                         mov.w @(2,r2),r0
+00000748 1E09                         mov.l r0,@(36,r14)
+0000074A                      BossScaleReady:
+0000074A 6053                         mov r5,r0
+0000074C C97F                         and #127,r0
+0000074E 4008                         shll2 r0
+00000750 57EE                         mov.l @(56,r14),r7
+00000752                              ; Bank base is the runtime kernel base minus its header32 offset.
+00000752 57EE                         mov.l @(56,r14),r7
+00000754 D300                         mov.l #EggBankOffset,r3
+00000756 337C                         add r7,r3
+00000758 6332                         mov.l @r3,r3
+0000075A 6273                         mov r7,r2
+0000075C 3238                         sub r3,r2
+0000075E D300                         mov.l #EggSourceLimits,r3
+00000760 337C                         add r7,r3
+00000762 033E                         mov.l @(r0,r3),r3
+00000764 D100                         mov.l #EggSourceLimits,r1
+00000766 317C                         add r7,r1
+00000768 331C                         add r1,r3
+0000076A D100                         mov.l #$80000000,r1
+0000076C 231B                         or r1,r3
+0000076E 1E31                         mov.l r3,@(4,r14)
+00000770 5124                         mov.l @(16,r2),r1
+00000772 4108                         shll2 r1
+00000774 3012                         cmp/hs r1,r0
+00000776 8B00                         bf BossScaledModelValid
+00000778 AE97                         bra KReturn
+0000077A 0009                         nop
+0000077C                      BossScaledModelValid:
+0000077C 6122                         mov.l @r2,r1
+0000077E 312C                         add r2,r1
+00000780 011E                         mov.l @(r0,r1),r1
+00000782 312C                         add r2,r1
+00000784 8511                         mov.w @(2,r1),r0
+00000786 1E04                         mov.l r0,@(16,r14)
+00000788 8512                         mov.w @(4,r1),r0
+0000078A 1E05                         mov.l r0,@(20,r14)
+0000078C 8518                         mov.w @(16,r1),r0
+0000078E 9300                         mov.w #$7FFF,r3
+00000790 2039                         and r3,r0
+00000792 4008                         shll2 r0
+00000794 4008                         shll2 r0
+00000796 5121                         mov.l @(4,r2),r1
+00000798 312C                         add r2,r1
+0000079A 310C                         add r0,r1
+0000079C 6912                         mov.l @r1,r9
+0000079E 392C                         add r2,r9
+000007A0 8512                         mov.w @(4,r1),r0
+000007A2 6303                         mov r0,r3
+000007A4 1E0B                         mov.l r0,@(44,r14)
+000007A6 8513                         mov.w @(6,r1),r0
+000007A8 6403                         mov r0,r4
+000007AA 1E0A                         mov.l r0,@(40,r14)
+000007AC 50E4                         mov.l @(16,r14),r0
+000007AE 51EF                         mov.l @(60,r14),r1
+000007B0 E201                         mov #1,r2
+000007B2 2128                         tst r2,r1
+000007B4 8900                         bt EggScaleXAnchor
+000007B6 600B                         neg r0,r0
+000007B8 52EB                         mov.l @(44,r14),r2
+000007BA 3028                         sub r2,r0
+000007BC                      EggScaleXAnchor:
+000007BC 4018                         shll8 r0
+000007BE 52E2                         mov.l @(8,r14),r2
+000007C0 B000                         bsr EggDivide
+000007C2 0009                         nop
+000007C4 516A                         mov.l @(40,r6),r1
+000007C6 301C                         add r1,r0
+000007C8 1E04                         mov.l r0,@(16,r14)
+000007CA 50EB                         mov.l @(44,r14),r0
+000007CC 4018                         shll8 r0
+000007CE 52E2                         mov.l @(8,r14),r2
+000007D0 302C                         add r2,r0
+000007D2 70FF                         add #-1,r0
+000007D4 B000                         bsr EggDivide
+000007D6 0009                         nop
+000007D8 51E4                         mov.l @(16,r14),r1
+000007DA 301C                         add r1,r0
+000007DC 70FF                         add #-1,r0
+000007DE 1E06                         mov.l r0,@(24,r14)
+000007E0 50E5                         mov.l @(20,r14),r0
+000007E2 51EF                         mov.l @(60,r14),r1
+000007E4 E202                         mov #2,r2
+000007E6 2128                         tst r2,r1
+000007E8 8900                         bt EggScaleYAnchor
+000007EA 600B                         neg r0,r0
+000007EC 52EA                         mov.l @(40,r14),r2
+000007EE 3028                         sub r2,r0
+000007F0                      EggScaleYAnchor:
+000007F0 4018                         shll8 r0
+000007F2 52E9                         mov.l @(36,r14),r2
+000007F4 B000                         bsr EggDivide
+000007F6 0009                         nop
+000007F8 516B                         mov.l @(44,r6),r1
+000007FA 301C                         add r1,r0
+000007FC 1E05                         mov.l r0,@(20,r14)
+000007FE 50EA                         mov.l @(40,r14),r0
+00000800 4018                         shll8 r0
+00000802 52E9                         mov.l @(36,r14),r2
+00000804 302C                         add r2,r0
+00000806 70FF                         add #-1,r0
+00000808 B000                         bsr EggDivide
+0000080A 0009                         nop
+0000080C 51E5                         mov.l @(20,r14),r1
+0000080E 301C                         add r1,r0
+00000810 70FF                         add #-1,r0
+00000812 1E07                         mov.l r0,@(28,r14)
+00000814 50E6                         mov.l @(24,r14),r0
+00000816 4011                         cmp/pz r0
+00000818 8B00                         bf BossScaledInvisible
+0000081A 50E7                         mov.l @(28,r14),r0
+0000081C 4011                         cmp/pz r0
+0000081E 8B00                         bf BossScaledInvisible
+00000820 50E4                         mov.l @(16,r14),r0
+00000822 9100                         mov.w #319,r1
+00000824 3017                         cmp/gt r1,r0
+00000826 8900                         bt BossScaledInvisible
+00000828 50E5                         mov.l @(20,r14),r0
+0000082A 9100                         mov.w #223,r1
+0000082C 3017                         cmp/gt r1,r0
+0000082E 8B00                         bf BossScaledDecodeVisible
+00000830                      BossScaledInvisible:
+00000830 AE3B                         bra KReturn
+00000832 0009                         nop
+00000834                      BossScaledDecodeVisible:
+00000834 53EB                         mov.l @(44,r14),r3
+00000836 54EA                         mov.l @(40,r14),r4
+00000838 D000                         mov.l #EggDecodePoseAddress,r0
+0000083A 400B                         jsr @r0
+0000083C 0009                         nop
+0000083E 1E98                         mov.l r9,@(32,r14)
+00000840 ACCA                         bra EggUnionStart
+00000842 0009                         nop
+00000850 0000 0000 0000    +          lits
+00000868                      EggDivide:
+00000868 9300                         mov.w #256,r3
+0000086A 3230                         cmp/eq r3,r2
+0000086C 8B00                         bf BossDivideHardware
+0000086E 4011                         cmp/pz r0
+00000870 8B00                         bf BossDivideUnityNegative
+00000872 4019                         shlr8 r0
+00000874 000B                         rts
+00000876 0009                         nop
+00000878                      BossDivideUnityNegative:
+00000878 600B                         neg r0,r0
+0000087A 4019                         shlr8 r0
+0000087C 600B                         neg r0,r0
+0000087E 000B                         rts
+00000880 0009                         nop
+00000882                      BossDivideHardware:
+00000882 D300                         mov.l #$FFFFFF00,r3
+00000884 2322                         mov.l r2,@r3
+00000886 1301                         mov.l r0,@(4,r3)
+00000888 E10B                         mov #11,r1
+0000088A                      EggDivideWait:
+0000088A 4110                         dt r1
+0000088C 8BFD                         bf EggDivideWait
+0000088E 5031                         mov.l @(4,r3),r0
+00000890 000B                         rts
+00000892 0009                         nop
+00000898 0000 0000 0000    +          lits
+0000089C                      EggDrawScaled:
+0000089C 50EF                         mov.l @(60,r14),r0
+0000089E C903                         and #3,r0
+000008A0 1E0F                         mov.l r0,@(60,r14)
+000008A2 57E5                         mov.l @(20,r14),r7
+000008A4 4711                         cmp/pz r7
+000008A6 8900                         bt EggScaledTop
+000008A8 E700                         mov #0,r7
+000008AA                      EggScaledTop:
+000008AA 50EE                         mov.l @(56,r14),r0
+000008AC D100                         mov.l #BossClipState,r1
+000008AE 310C                         add r0,r1
+000008B0 5012                         mov.l @(8,r1),r0
+000008B2 3703                         cmp/ge r0,r7
+000008B4 8900                         bt BossClipEggScaledTop
+000008B6 6703                         mov r0,r7
+000008B8                      BossClipEggScaledTop:
+000008B8 D000                         mov.l #BossObjectWorkerStatusAddress,r0
+000008BA 6002                         mov.l @r0,r0
+000008BC 8802                         cmp/eq #2,r0
+000008BE 8B00                         bf BossSlaveScaledFull
+000008C0 E070                         mov #EggSplitY,r0
+000008C2 3703                         cmp/ge r0,r7
+000008C4 8900                         bt BossSlaveScaledFull
+000008C6 6703                         mov r0,r7
+000008C8                      BossSlaveScaledFull:
+000008C8                      
+000008C8 58E7                         mov.l @(28,r14),r8
+000008CA 9000                         mov.w #223,r0
+000008CC 3083                         cmp/ge r8,r0
+000008CE 8900                         bt EggScaledBottom
+000008D0 6803                         mov r0,r8
+000008D2                      EggScaledBottom:
+000008D2 50EE                         mov.l @(56,r14),r0
+000008D4 D100                         mov.l #BossClipState,r1
+000008D6 310C                         add r0,r1
+000008D8 5013                         mov.l @(12,r1),r0
+000008DA 3083                         cmp/ge r8,r0
+000008DC 8900                         bt BossClipEggScaledBottom
+000008DE 6803                         mov r0,r8
+000008E0                      BossClipEggScaledBottom:
+000008E0                      
+000008E0 3787                         cmp/gt r8,r7
+000008E2 8B00                         bf EggScaledYVisible
+000008E4 ADE1                         bra KReturn
+000008E6 0009                         nop
+000008E8                      EggScaledYVisible:
+000008E8 59E4                         mov.l @(16,r14),r9
+000008EA 4911                         cmp/pz r9
+000008EC 8900                         bt EggScaledLeft
+000008EE E900                         mov #0,r9
+000008F0                      EggScaledLeft:
+000008F0 50EE                         mov.l @(56,r14),r0
+000008F2 D100                         mov.l #BossClipState,r1
+000008F4 310C                         add r0,r1
+000008F6 6012                         mov.l @r1,r0
+000008F8 3903                         cmp/ge r0,r9
+000008FA 8900                         bt BossClipEggScaledLeft
+000008FC 6903                         mov r0,r9
+000008FE                      BossClipEggScaledLeft:
+000008FE                      
+000008FE 5AE6                         mov.l @(24,r14),r10
+00000900 9000                         mov.w #319,r0
+00000902 30A3                         cmp/ge r10,r0
+00000904 8900                         bt EggScaledRight
+00000906 6A03                         mov r0,r10
+00000908                      EggScaledRight:
+00000908 50EE                         mov.l @(56,r14),r0
+0000090A D100                         mov.l #BossClipState,r1
+0000090C 310C                         add r0,r1
+0000090E 5011                         mov.l @(4,r1),r0
+00000910 30A3                         cmp/ge r10,r0
+00000912 8900                         bt BossClipEggScaledRight
+00000914 6A03                         mov r0,r10
+00000916                      BossClipEggScaledRight:
+00000916                      
+00000916 39A7                         cmp/gt r10,r9
+00000918 8B00                         bf EggScaledXVisible
+0000091A ADC6                         bra KReturn
+0000091C 0009                         nop
+0000091E                      EggScaledXVisible:
+0000091E 3A98                         sub r9,r10
+00000920 7A01                         add #1,r10
+00000922 5CEB                         mov.l @(44,r14),r12
+00000924 54E2                         mov.l @(8,r14),r4
+00000926 E0FF                         mov #-1,r0
+00000928 1E06                         mov.l r0,@(24,r14)
+0000092A A000                         bra BossScaledRowsBegin
+0000092C 0009                         nop
+00000934 0000 0000 0000    +          lits
+0000093C                      BossScaledRowsBegin:
+0000093C 9000                         mov.w #256,r0
+0000093E 3400                         cmp/eq r0,r4
+00000940 8B00                         bf EggScaledRow
+00000942 51E9                         mov.l @(36,r14),r1
+00000944 3100                         cmp/eq r0,r1
+00000946 8B00                         bf EggScaledRow
+00000948 50EF                         mov.l @(60,r14),r0
+0000094A C801                         tst #1,r0
+0000094C 8B00                         bf EggScaledRow
+0000094E 6173                         mov r7,r1
+00000950 50E5                         mov.l @(20,r14),r0
+00000952 3108                         sub r0,r1
+00000954 63C3                         mov r12,r3
+00000956 50EF                         mov.l @(60,r14),r0
+00000958 C802                         tst #2,r0
+0000095A 8900                         bt BossUnityFirstRow
+0000095C 50EA                         mov.l @(40,r14),r0
+0000095E 70FF                         add #-1,r0
+00000960 3018                         sub r1,r0
+00000962 6103                         mov r0,r1
+00000964 633B                         neg r3,r3
+00000966                      BossUnityFirstRow:
+00000966 1E37                         mov.l r3,@(28,r14)
+00000968 21CE                         mulu.w r12,r1
+0000096A 001A                         sts macl,r0
+0000096C 51E8                         mov.l @(32,r14),r1
+0000096E 310C                         add r0,r1
+00000970 50E4                         mov.l @(16,r14),r0
+00000972 319C                         add r9,r1
+00000974 3108                         sub r0,r1
+00000976 1E16                         mov.l r1,@(24,r14)
+00000978 50EF                         mov.l @(60,r14),r0
+0000097A CB04                         or #4,r0
+0000097C 1E0F                         mov.l r0,@(60,r14)
+0000097E                      BossUnityWholeRow:
+0000097E 5BE6                         mov.l @(24,r14),r11
+00000980 50E7                         mov.l @(28,r14),r0
+00000982 30BC                         add r11,r0
+00000984 1E06                         mov.l r0,@(24,r14)
+00000986 6073                         mov r7,r0
+00000988 4018                         shll8 r0
+0000098A 4000                         shll r0
+0000098C 309C                         add r9,r0
+0000098E 61E2                         mov.l @r14,r1
+00000990 310C                         add r0,r1
+00000992 62A3                         mov r10,r2
+00000994 A000                         bra EggScaledBlitAlign
+00000996 0009                         nop
+00000998 0000                         lits
+0000099A                      EggScaledRow:
+0000099A 50E5                         mov.l @(20,r14),r0
+0000099C 6173                         mov r7,r1
+0000099E 3108                         sub r0,r1
+000009A0 50E9                         mov.l @(36,r14),r0
+000009A2 210E                         mulu.w r0,r1
+000009A4 011A                         sts macl,r1
+000009A6 4119                         shlr8 r1
+000009A8 50EF                         mov.l @(60,r14),r0
+000009AA C802                         tst #2,r0
+000009AC 8900                         bt EggScaledVReady
+000009AE 50EA                         mov.l @(40,r14),r0
+000009B0 70FF                         add #-1,r0
+000009B2 3018                         sub r1,r0
+000009B4 6103                         mov r0,r1
+000009B6                      EggScaledVReady:
+000009B6 50E6                         mov.l @(24,r14),r0
+000009B8 3010                         cmp/eq r1,r0
+000009BA 8B00                         bf EggScaledNewRow
+000009BC A000                         bra EggScaledReuseRow
+000009BE 0009                         nop
+000009C0                      EggScaledNewRow:
+000009C0 1E16                         mov.l r1,@(24,r14)
+000009C2 E000                         mov #0,r0
+000009C4 1E07                         mov.l r0,@(28,r14)
+000009C6 2C1E                         mulu.w r1,r12
+000009C8 0B1A                         sts macl,r11
+000009CA 50E8                         mov.l @(32,r14),r0
+000009CC 3B0C                         add r0,r11
+000009CE 50EF                         mov.l @(60,r14),r0
+000009D0 E500                         mov #0,r5
+000009D2 C801                         tst #1,r0
+000009D4 8900                         bt EggScaledHReady
+000009D6 E5FF                         mov #-1,r5
+000009D8 3BCC                         add r12,r11
+000009DA                      EggScaledHReady:
+000009DA 6013                         mov r1,r0
+000009DC 4008                         shll2 r0
+000009DE 53E1                         mov.l @(4,r14),r3
+000009E0 D200                         mov.l #$7FFFFFFF,r2
+000009E2 2329                         and r2,r3
+000009E4 330C                         add r0,r3
+000009E6 6231                         mov.w @r3,r2
+000009E8 8531                         mov.w @(2,r3),r0
+000009EA 3200                         cmp/eq r0,r2
+000009EC 8B00                         bf EggScaleContinue0_1
+000009EE A000                         bra EggScaledNextRow
+000009F0 0009                         nop
+000009F2                      EggScaleContinue0_1:
+000009F2 2558                         tst r5,r5
+000009F4 8900                         bt EggScaledLimits
+000009F6 61C3                         mov r12,r1
+000009F8 3108                         sub r0,r1
+000009FA 60C3                         mov r12,r0
+000009FC 3028                         sub r2,r0
+000009FE 6213                         mov r1,r2
+00000A00                      EggScaledLimits:
+00000A00 1E07                         mov.l r0,@(28,r14)
+00000A02 6023                         mov r2,r0
+00000A04 4018                         shll8 r0
+00000A06 304C                         add r4,r0
+00000A08 70FF                         add #-1,r0
+00000A0A 6243                         mov r4,r2
+00000A0C BF2C                         bsr EggDivide
+00000A0E 0009                         nop
+00000A10 51E4                         mov.l @(16,r14),r1
+00000A12 301C                         add r1,r0
+00000A14 3093                         cmp/ge r9,r0
+00000A16 8900                         bt EggScaledSpanLeft
+00000A18 6093                         mov r9,r0
+00000A1A                      EggScaledSpanLeft:
+00000A1A 1E0D                         mov.l r0,@(52,r14)
+00000A1C 50E7                         mov.l @(28,r14),r0
+00000A1E 4018                         shll8 r0
+00000A20 304C                         add r4,r0
+00000A22 70FF                         add #-1,r0
+00000A24 6243                         mov r4,r2
+00000A26 BF1F                         bsr EggDivide
+00000A28 0009                         nop
+00000A2A 51E4                         mov.l @(16,r14),r1
+00000A2C 301C                         add r1,r0
+00000A2E 70FF                         add #-1,r0
+00000A30 6193                         mov r9,r1
+00000A32 31AC                         add r10,r1
+00000A34 71FF                         add #-1,r1
+00000A36 3103                         cmp/ge r0,r1
+00000A38 8900                         bt EggScaledSpanRight
+00000A3A 6013                         mov r1,r0
+00000A3C                      EggScaledSpanRight:
+00000A3C 51ED                         mov.l @(52,r14),r1
+00000A3E 3018                         sub r1,r0
+00000A40 7001                         add #1,r0
+00000A42 4015                         cmp/pl r0
+00000A44 8900                         bt EggScaleContinue1_1
+00000A46 A000                         bra EggScaledNextRow
+00000A48 0009                         nop
+00000A4A                      EggScaleContinue1_1:
+00000A4A 6203                         mov r0,r2
+00000A4C 1E07                         mov.l r0,@(28,r14)
+00000A4E 50E4                         mov.l @(16,r14),r0
+00000A50 6D13                         mov r1,r13
+00000A52 3D08                         sub r0,r13
+00000A54 24DE                         mulu.w r13,r4
+00000A56 0D1A                         sts macl,r13
+00000A58 6073                         mov r7,r0
+00000A5A 4018                         shll8 r0
+00000A5C 4000                         shll r0
+00000A5E 301C                         add r1,r0
+00000A60 61E2                         mov.l @r14,r1
+00000A62 310C                         add r0,r1
+00000A64 1E1C                         mov.l r1,@(48,r14)
+00000A66 9000                         mov.w #256,r0
+00000A68 3400                         cmp/eq r0,r4
+00000A6A 8B00                         bf BossScaledSampleRow
+00000A6C 53E9                         mov.l @(36,r14),r3
+00000A6E 3300                         cmp/eq r0,r3
+00000A70 8B00                         bf BossScaledSampleRow
+00000A72 2558                         tst r5,r5
+00000A74 8B00                         bf BossScaledMirrorReady
+00000A76 60D3                         mov r13,r0
+00000A78 4019                         shlr8 r0
+00000A7A 3B0C                         add r0,r11
+00000A7C 60B3                         mov r11,r0
+00000A7E 201A                         xor r1,r0
+00000A80 C803                         tst #3,r0
+00000A82 8900                         bt BossScaledDirectAligned
+00000A84 A000                         bra EggScaledBlitAlign
+00000A86 0009                         nop
+00000A88                      BossScaledDirectAligned:
+00000A88 A000                         bra EggScaledBlitAlign
+00000A8A 0009                         nop
+00000A8C                      BossScaledMirrorReady:
+00000A8C 60D3                         mov r13,r0
+00000A8E 4019                         shlr8 r0
+00000A90 63B3                         mov r11,r3
+00000A92 3308                         sub r0,r3
+00000A94 6033                         mov r3,r0
+00000A96 301C                         add r1,r0
+00000A98 C803                         tst #3,r0
+00000A9A 8900                         bt BossScaledMirrorDirect
+00000A9C A000                         bra BossScaledSampleRow
+00000A9E 0009                         nop
+00000AA0                      BossScaledMirrorDirect:
+00000AA0 6B33                         mov r3,r11
+00000AA2                      BossScaledMirrorAlign:
+00000AA2 6013                         mov r1,r0
+00000AA4 C803                         tst #3,r0
+00000AA6 8900                         bt BossScaledMirrorLong
+00000AA8 7BFF                         add #-1,r11
+00000AAA 60B0                         mov.b @r11,r0
+00000AAC 2008                         tst r0,r0
+00000AAE 8900                         bt BossScaledMirrorAlignSkip
+00000AB0 2100                         mov.b r0,@r1
+00000AB2                      BossScaledMirrorAlignSkip:
+00000AB2 7101                         add #1,r1
+00000AB4 4210                         dt r2
+00000AB6 8BF4                         bf BossScaledMirrorAlign
+00000AB8 A000                         bra EggScaledNextRow
+00000ABA 0009                         nop
+00000ABC                      BossScaledMirrorLong:
+00000ABC E304                         mov #4,r3
+00000ABE 3232                         cmp/hs r3,r2
+00000AC0 8B00                         bf BossScaledMirrorTail
+00000AC2 65B3                         mov r11,r5
+00000AC4 75FC                         add #-4,r5
+00000AC6 6052                         mov.l @r5,r0
+00000AC8 2008                         tst r0,r0
+00000ACA 8900                         bt BossScaledMirrorSkipLong
+00000ACC 6008                         swap.b r0,r0
+00000ACE 6009                         swap.w r0,r0
+00000AD0 6008                         swap.b r0,r0
+00000AD2 2102                         mov.l r0,@r1
+00000AD4                      BossScaledMirrorSkipLong:
+00000AD4 7BFC                         add #-4,r11
+00000AD6 7104                         add #4,r1
+00000AD8 72FC                         add #-4,r2
+00000ADA AFEF                         bra BossScaledMirrorLong
+00000ADC 0009                         nop
+00000ADE                      BossScaledMirrorTail:
+00000ADE 2228                         tst r2,r2
+00000AE0 8900                         bt BossScaledMirrorDone
+00000AE2                      BossScaledMirrorTailByte:
+00000AE2 7BFF                         add #-1,r11
+00000AE4 60B0                         mov.b @r11,r0
+00000AE6 2008                         tst r0,r0
+00000AE8 8900                         bt BossScaledMirrorTailSkip
+00000AEA 2100                         mov.b r0,@r1
+00000AEC                      BossScaledMirrorTailSkip:
+00000AEC 7101                         add #1,r1
+00000AEE 4210                         dt r2
+00000AF0 8BF7                         bf BossScaledMirrorTailByte
+00000AF2                      BossScaledMirrorDone:
+00000AF2 A000                         bra EggScaledNextRow
+00000AF4 0009                         nop
+00000AF6                      BossScaledSampleRow:
+00000AF6 51EE                         mov.l @(56,r14),r1
+00000AF8 D000                         mov.l #EggScaleRowBuffer,r0
+00000AFA 310C                         add r0,r1
+00000AFC 50ED                         mov.l @(52,r14),r0
+00000AFE C903                         and #3,r0
+00000B00 310C                         add r0,r1
+00000B02                      EggScaledPixel:
+00000B02 60D3                         mov r13,r0
+00000B04 4019                         shlr8 r0
+00000B06 205A                         xor r5,r0
+00000B08 00BC                         mov.b @(r0,r11),r0
+00000B0A 2100                         mov.b r0,@r1
+00000B0C 3D4C                         add r4,r13
+00000B0E 7101                         add #1,r1
+00000B10 4210                         dt r2
+00000B12 8BF6                         bf EggScaledPixel
+00000B14 A000                         bra EggScaledBlitRow
+00000B16 0009                         nop
+00000B18                      EggScaledReuseRow:
+00000B18 50E7                         mov.l @(28,r14),r0
+00000B1A 2008                         tst r0,r0
+00000B1C 8B00                         bf EggScaleContinue0_2
+00000B1E A000                         bra EggScaledNextRow
+00000B20 0009                         nop
+00000B22                      EggScaleContinue0_2:
+00000B22 6073                         mov r7,r0
+00000B24 4018                         shll8 r0
+00000B26 4000                         shll r0
+00000B28 51ED                         mov.l @(52,r14),r1
+00000B2A 301C                         add r1,r0
+00000B2C 61E2                         mov.l @r14,r1
+00000B2E 310C                         add r0,r1
+00000B30 1E1C                         mov.l r1,@(48,r14)
+00000B32                      EggScaledBlitRow:
+00000B32 51EC                         mov.l @(48,r14),r1
+00000B34 52E7                         mov.l @(28,r14),r2
+00000B36 5BEE                         mov.l @(56,r14),r11
+00000B38 D000                         mov.l #EggScaleRowBuffer,r0
+00000B3A 3B0C                         add r0,r11
+00000B3C 50ED                         mov.l @(52,r14),r0
+00000B3E C903                         and #3,r0
+00000B40 3B0C                         add r0,r11
+00000B42                      EggScaledBlitAlign:
+00000B42 6013                         mov r1,r0
+00000B44 C803                         tst #3,r0
+00000B46 8900                         bt BossScaledLong
+00000B48 60B4                         mov.b @r11+,r0
+00000B4A 2008                         tst r0,r0
+00000B4C 8900                         bt BossScaledAlignSkip
+00000B4E 2100                         mov.b r0,@r1
+00000B50                      BossScaledAlignSkip:
+00000B50 7101                         add #1,r1
+00000B52 4210                         dt r2
+00000B54 8900                         bt EggScaledNextRow
+00000B56 AFF4                         bra EggScaledBlitAlign
+00000B58 0009                         nop
+00000B5A                      BossScaledLong:
+00000B5A E304                         mov #4,r3
+00000B5C 3232                         cmp/hs r3,r2
+00000B5E 8B00                         bf BossScaledTail
+00000B60 60B3                         mov r11,r0
+00000B62 C903                         and #3,r0
+00000B64 2008                         tst r0,r0
+00000B66 8900                         bt BossScaledAlignedLoad
+00000B68 63B3                         mov r11,r3
+00000B6A 4309                         shlr2 r3
+00000B6C 4308                         shll2 r3
+00000B6E 5531                         mov.l @(4,r3),r5
+00000B70 8802                         cmp/eq #2,r0
+00000B72 8900                         bt BossScaledLoadHalf
+00000B74 8801                         cmp/eq #1,r0
+00000B76 8900                         bt BossScaledLoadOne
+00000B78 6032                         mov.l @r3,r0
+00000B7A 4028                         shll16 r0
+00000B7C 4018                         shll8 r0
+00000B7E 4519                         shlr8 r5
+00000B80 A000                         bra BossScaledMergeLoad
+00000B82 0009                         nop
+00000B84                      BossScaledLoadOne:
+00000B84 6032                         mov.l @r3,r0
+00000B86 4018                         shll8 r0
+00000B88 4529                         shlr16 r5
+00000B8A 4519                         shlr8 r5
+00000B8C A000                         bra BossScaledMergeLoad
+00000B8E 0009                         nop
+00000B90                      BossScaledLoadHalf:
+00000B90 6032                         mov.l @r3,r0
+00000B92 250D                         xtrct r0,r5
+00000B94 6053                         mov r5,r0
+00000B96 A000                         bra BossScaledLoaded
+00000B98 0009                         nop
+00000B9A                      BossScaledMergeLoad:
+00000B9A 205B                         or r5,r0
+00000B9C A000                         bra BossScaledLoaded
+00000B9E 0009                         nop
+00000BA0                      BossScaledAlignedLoad:
+00000BA0 60B2                         mov.l @r11,r0
+00000BA2                      BossScaledLoaded:
+00000BA2 2102                         mov.l r0,@r1
+00000BA4                      BossScaledSkipLong:
+00000BA4 7B04                         add #4,r11
+00000BA6 7104                         add #4,r1
+00000BA8 72FC                         add #-4,r2
+00000BAA AFD6                         bra BossScaledLong
+00000BAC 0009                         nop
+00000BAE                      BossScaledTail:
+00000BAE 2228                         tst r2,r2
+00000BB0 8900                         bt EggScaledNextRow
+00000BB2                      BossScaledTailByte:
+00000BB2 60B4                         mov.b @r11+,r0
+00000BB4 2008                         tst r0,r0
+00000BB6 8900                         bt BossScaledTailSkip
+00000BB8 2100                         mov.b r0,@r1
+00000BBA                      BossScaledTailSkip:
+00000BBA 7101                         add #1,r1
+00000BBC 4210                         dt r2
+00000BBE 8BF8                         bf BossScaledTailByte
+00000BC0                      EggScaledNextRow:
+00000BC0 50EF                         mov.l @(60,r14),r0
+00000BC2 C804                         tst #4,r0
+00000BC4 8900                         bt BossOrdinaryNextRow
+00000BC6 7701                         add #1,r7
+00000BC8 3873                         cmp/ge r7,r8
+00000BCA 8B00                         bf BossUnityRowsDone
+00000BCC AED7                         bra BossUnityWholeRow
+00000BCE 0009                         nop
+00000BD0                      BossUnityRowsDone:
+00000BD0 AC6B                         bra KReturn
+00000BD2 0009                         nop
+00000BD4                      BossOrdinaryNextRow:
+00000BD4 7701                         add #1,r7
+00000BD6 3873                         cmp/ge r7,r8
+00000BD8 8B00                         bf EggScaledDone
+00000BDA AEDE                         bra EggScaledRow
+00000BDC 0009                         nop
+00000BDE                      EggScaledDone:
+00000BDE AC64                         bra KReturn
+00000BE0 0009                         nop
+00000BE2 0000 0000 0000    +          lits
+00000BEC                              cnop 0,4
+00000BEC 0000 0000            EggBankOffset: dc.l 0
+00000BF0                      
+00000BF0                      EggReciprocal:
+00000BF0 0000 0000 0001    +          dc.l 0,65536,32768,21845,16384,13107,10922,9362
+00000C10 0000 2000 0000    +          dc.l 8192,7281,6553,5957,5461,5041,4681,4369
+00000C30 0000 1000 0000    +          dc.l 4096,3855,3640,3449,3276,3120,2978,2849
+00000C50 0000 0AAA 0000    +          dc.l 2730,2621,2520,2427,2340,2259,2184,2114
+00000C70 0000 0800 0000    +          dc.l 2048,1985,1927,1872,1820,1771,1724,1680
+00000C90 0000 0666 0000    +          dc.l 1638,1598,1560,1524,1489,1456,1424,1394
+00000CB0 0000 0555 0000    +          dc.l 1365,1337,1310,1285,1260,1236,1213,1191
+00000CD0 0000 0492 0000    +          dc.l 1170,1149,1129,1110,1092,1074,1057,1040
+00000CF0 0000 0400 0000    +          dc.l 1024,1008,992,978,963,949,936,923
+00000D10 0000 038E 0000    +          dc.l 910,897,885,873,862,851,840,829
+00000D30 0000 0333 0000    +          dc.l 819,809,799,789,780,771,762,753
+00000D50 0000 02E8 0000    +          dc.l 744,736,728,720,712,704,697,689
+00000D70 0000 02AA 0000    +          dc.l 682,675,668,661,655,648,642,636
+00000D90 0000 0276 0000    +          dc.l 630,624,618,612,606,601,595,590
+00000DB0 0000 0249 0000    +          dc.l 585,579,574,569,564,560,555,550
+00000DD0 0000 0222 0000    +          dc.l 546,541,537,532,528,524,520,516
+00000DF0 0000 0200 0000    +          dc.l 512,508,504,500,496,492,489,485
+00000E10 0000 01E1 0000    +          dc.l 481,478,474,471,468,464,461,458
+00000E30 0000 01C7 0000    +          dc.l 455,451,448,445,442,439,436,434
+00000E50 0000 01AF 0000    +          dc.l 431,428,425,422,420,417,414,412
+00000E70 0000 0199 0000    +          dc.l 409,407,404,402,399,397,394,392
+00000E90 0000 0186 0000    +          dc.l 390,387,385,383,381,378,376,374
+00000EB0 0000 0174 0000    +          dc.l 372,370,368,366,364,362,360,358
+00000ED0 0000 0164 0000    +          dc.l 356,354,352,350,348,346,344,343
+00000EF0 0000 0155 0000    +          dc.l 341,339,337,336,334,332,330,329
+00000F10 0000 0147 0000    +          dc.l 327,326,324,322,321,319,318,316
+00000F30 0000 013B 0000    +          dc.l 315,313,312,310,309,307,306,304
+00000F50 0000 012F 0000    +          dc.l 303,302,300,299,297,296,295,293
+00000F70 0000 0124 0000    +          dc.l 292,291,289,288,287,286,284,283
+00000F90 0000 011A 0000    +          dc.l 282,281,280,278,277,276,275,274
+00000FB0 0000 0111 0000    +          dc.l 273,271,270,269,268,267,266,265
+00000FD0 0000 0108 0000    +          dc.l 264,263,262,261,260,259,258,257
+00000FF0 0000 0100 0000    +          dc.l 256,255,254,253,252,251,250,249
+00001010 0000 00F8 0000    +          dc.l 248,247,246,245,244,243,242,241
+00001030 0000 00F0 0000    +          dc.l 240,240,239,238,237,236,235,234
+00001050 0000 00EA 0000    +          dc.l 234,233,232,231,230,229,229,228
+00001070 0000 00E3 0000    +          dc.l 227,226,225,225,224,223,222,222
+00001090 0000 00DD 0000    +          dc.l 221,220,219,219,218,217,217,216
+000010B0 0000 00D7 0000    +          dc.l 215,214,214,213,212,212,211,210
+000010D0 0000 00D2 0000    +          dc.l 210,209,208,208,207,206,206,205
+000010F0 0000 00CC 0000    +          dc.l 204,204,203,202,202,201,201,200
+00001110 0000 00C7 0000    +          dc.l 199,199,198,197,197,196,196,195
+00001130 0000 00C3 0000    +          dc.l 195,194,193,193,192,192,191,191
+00001150 0000 00BE 0000    +          dc.l 190,189,189,188,188,187,187,186
+00001170 0000 00BA 0000    +          dc.l 186,185,185,184,184,183,183,182
+00001190 0000 00B6 0000    +          dc.l 182,181,181,180,180,179,179,178
+000011B0 0000 00B2 0000    +          dc.l 178,177,177,176,176,175,175,174
+000011D0 0000 00AE 0000    +          dc.l 174,173,173,172,172,172,171,171
+000011F0 0000 00AA 0000    +          dc.l 170,170,169,169,168,168,168,167
+00001210 0000 00A7 0000    +          dc.l 167,166,166,165,165,165,164,164
+00001230 0000 00A3 0000    +          dc.l 163,163,163,162,162,161,161,161
+00001250 0000 00A0 0000    +          dc.l 160,160,159,159,159,158,158,157
+00001270 0000 009D 0000    +          dc.l 157,157,156,156,156,155,155,154
+00001290 0000 009A 0000    +          dc.l 154,154,153,153,153,152,152,152
+000012B0 0000 0097 0000    +          dc.l 151,151,151,150,150,149,149,149
+000012D0 0000 0094 0000    +          dc.l 148,148,148,147,147,147,146,146
+000012F0 0000 0092 0000    +          dc.l 146,145,145,145,144,144,144,144
+00001310 0000 008F 0000    +          dc.l 143,143,143,142,142,142,141,141
+00001330 0000 008D 0000    +          dc.l 141,140,140,140,140,139,139,139
+00001350 0000 008A 0000    +          dc.l 138,138,138,137,137,137,137,136
+00001370 0000 0088 0000    +          dc.l 136,136,135,135,135,135,134,134
+00001390 0000 0086 0000    +          dc.l 134,134,133,133,133,132,132,132
+000013B0 0000 0084 0000    +          dc.l 132,131,131,131,131,130,130,130
+000013D0 0000 0082 0000    +          dc.l 130,129,129,129,129,128,128,128
+000013F0 0000 0080                    dc.l 128
+000013F4                      
+000013F4                              cnop 0,4
+000013F4                      
+000013F4                              cnop 0,4
+000013F4                      EggSourceLimits:
+000013F4                              incbin "32x/generated/boss-bbz-row-limits.bin"
+000029D0                      
+000029D0                              cnop 0,4
+000029D0                      EggScaleRowBuffer:
+000029D0                              dcb.b 324,0
+00002B14                      
+00002B14                      
+00002B14                      
+00002B14                              cnop 0,4
+00002B14                      EggRingPixels:
+00002B14                      
+00002B14                              include "32x/generated/boss-bbz-master.asm"
+00002B14                      ; Master-side top-half pass; the slave owns dirty rectangles for both halves.
+00002B14                      ; Ready is published AFTER restoration, so neither CPU erases new pixels.
+00002B14                      EggMasterEntry:
+00002B14 4F22                         sts.l pr,@-r15
+00002B16 2F16                         mov.l r1,@-r15
+00002B18 2F26                         mov.l r2,@-r15
+00002B1A 2F36                         mov.l r3,@-r15
+00002B1C 2F46                         mov.l r4,@-r15
+00002B1E 2F56                         mov.l r5,@-r15
+00002B20 2F66                         mov.l r6,@-r15
+00002B22 2F76                         mov.l r7,@-r15
+00002B24 2F86                         mov.l r8,@-r15
+00002B26 2F96                         mov.l r9,@-r15
+00002B28 2FA6                         mov.l r10,@-r15
+00002B2A 2FB6                         mov.l r11,@-r15
+00002B2C 2FC6                         mov.l r12,@-r15
+00002B2E 2FD6                         mov.l r13,@-r15
+00002B30 2FE6                         mov.l r14,@-r15
+00002B32 D200                         mov.l #EggClear,r2
+00002B34 3028                         sub r2,r0
+00002B36 D600                         mov.l #EggMasterWork,r6
+00002B38 360C                         add r0,r6
+00002B3A 1606                         mov.l r0,@(24,r6)
+00002B3C 1613                         mov.l r1,@(12,r6)
+00002B3E E007                         mov #7,r0
+00002B40 1600                         mov.l r0,@(0,r6)
+00002B42 D100                         mov.l #EggBucketsReadyAddress,r1
+00002B44                      EggMasterWaitBuckets:
+00002B44 6012                         mov.l @r1,r0
+00002B46 2008                         tst r0,r0
+00002B48 89FC                         bt EggMasterWaitBuckets
+00002B4A                              ; Restoration may have had no rectangles. Reset the per-frame union
+00002B4A                              ; explicitly before either processor registers this frame's bounds.
+00002B4A 5163                         mov.l @(12,r6),r1
+00002B4C 501E                         mov.l @(56,r1),r0
+00002B4E 301C                         add r1,r0
+00002B50 D100                         mov.l #$20000000,r1
+00002B52 201B                         or r1,r0
+00002B54 E100                         mov #0,r1
+00002B56 1011                         mov.l r1,@(4,r0)
+00002B58 D100                         mov.l #EggCameraAddress,r1
+00002B5A 6212                         mov.l @r1,r2
+00002B5C 5011                         mov.l @(4,r1),r0
+00002B5E 4018                         shll8 r0
+00002B60 4000                         shll r0
+00002B62 302C                         add r2,r0
+00002B64 D100                         mov.l #$24020200,r1
+00002B66 301C                         add r1,r0
+00002B68 1604                         mov.l r0,@(16,r6)
+00002B6A                      EggMasterPriority:
+00002B6A 5060                         mov.l @(0,r6),r0
+00002B6C 4008                         shll2 r0
+00002B6E D100                         mov.l #EggBucketsAddress,r1
+00002B70 001E                         mov.l @(r0,r1),r0
+00002B72 1601                         mov.l r0,@(4,r6)
+00002B74                      EggMasterRecord:
+00002B74 5061                         mov.l @(4,r6),r0
+00002B76 2008                         tst r0,r0
+00002B78 8900                         bt EggMasterNextPriority
+00002B7A D100                         mov.l #$20000000,r1
+00002B7C 201B                         or r1,r0
+00002B7E 5101                         mov.l @(4,r0),r1
+00002B80 1611                         mov.l r1,@(4,r6)
+00002B82 6102                         mov.l @r0,r1
+00002B84 8512                         mov.w @(4,r1),r0
+00002B86 6203                         mov r0,r2
+00002B88 9300                         mov.w #$C400,r3
+00002B8A 2239                         and r3,r2
+00002B8C 3230                         cmp/eq r3,r2
+00002B8E 8B00                         bf EggMasterNextRecord
+00002B90 6203                         mov r0,r2
+00002B92 622C                         extu.b r2,r2
+00002B94 E320                         mov #32,r3
+00002B96 3230                         cmp/eq r3,r2
+00002B98 8900                         bt EggMasterNextRecord
+00002B9A E37F                         mov #127,r3
+00002B9C 3236                         cmp/hi r3,r2
+00002B9E 8900                         bt EggMasterNextRecord
+00002BA0 6211                         mov.w @r1,r2
+00002BA2 D300                         mov.l #EggPackedFrameAddress,r3
+00002BA4 8536                         mov.w @(12,r3),r0
+00002BA6 9400                         mov.w #$3FFF,r4
+00002BA8 2049                         and r4,r0
+00002BAA 3208                         sub r0,r2
+00002BAC 162A                         mov.l r2,@(40,r6)
+00002BAE 8511                         mov.w @(2,r1),r0
+00002BB0 6203                         mov r0,r2
+00002BB2 8537                         mov.w @(14,r3),r0
+00002BB4 9400                         mov.w #$FFF,r4
+00002BB6 2049                         and r4,r0
+00002BB8 3208                         sub r0,r2
+00002BBA 162B                         mov.l r2,@(44,r6)
+00002BBC 8512                         mov.w @(4,r1),r0
+00002BBE 5263                         mov.l @(12,r6),r2
+00002BC0 5364                         mov.l @(16,r6),r3
+00002BC2 E400                         mov #0,r4
+00002BC4 5766                         mov.l @(24,r6),r7
+00002BC6 D500                         mov.l #EggMasterOffset,r5
+00002BC8 357C                         add r7,r5
+00002BCA 6752                         mov.l @r5,r7
+00002BCC 372C                         add r2,r7
+00002BCE 470B                         jsr @r7
+00002BD0 0009                         nop
+00002BD2                      EggMasterNextRecord:
+00002BD2 AFCF                         bra EggMasterRecord
+00002BD4 0009                         nop
+00002BD6                      EggMasterNextPriority:
+00002BD6 5060                         mov.l @(0,r6),r0
+00002BD8 70FF                         add #-1,r0
+00002BDA 1600                         mov.l r0,@(0,r6)
+00002BDC 4011                         cmp/pz r0
+00002BDE 8B00                         bf EggMasterDone
+00002BE0 AFC3                         bra EggMasterPriority
+00002BE2 0009                         nop
+00002BE4                      EggMasterDone:
+00002BE4                              ; Read back the framebuffer before the slave composites cockpit
+00002BE4                              ; pixels over this pass; an SDRAM flag alone is not a VDP readback.
+00002BE4 D100                         mov.l #$24000200,r1
+00002BE6 6012                         mov.l @r1,r0
+00002BE8 5163                         mov.l @(12,r6),r1
+00002BEA 501B                         mov.l @(44,r1),r0
+00002BEC 301C                         add r1,r0
+00002BEE 9100                         mov.w #512,r1
+00002BF0 301C                         add r1,r0
+00002BF2 D100                         mov.l #$20000000,r1
+00002BF4 201B                         or r1,r0
+00002BF6 1602                         mov.l r0,@(8,r6)
+00002BF8 E100                         mov #0,r1
+00002BFA 2012                         mov.l r1,@r0
+00002BFC D100                         mov.l #EggBucketsReadyAddress,r1
+00002BFE E002                         mov #2,r0
+00002C00 2102                         mov.l r0,@r1
+00002C02                      BossMasterJobs:
+00002C02 5162                         mov.l @(8,r6),r1
+00002C04 6012                         mov.l @r1,r0
+00002C06 8801                         cmp/eq #1,r0
+00002C08 8900                         bt BossMasterScaledJob
+00002C0A D000                         mov.l #BossObjectWorkerStatusAddress,r0
+00002C0C 6002                         mov.l @r0,r0
+00002C0E 8804                         cmp/eq #4,r0
+00002C10 8900                         bt BossMasterJobsDone
+00002C12 AFF6                         bra BossMasterJobs
+00002C14 0009                         nop
+00002C16                      BossMasterScaledJob:
+00002C16 5263                         mov.l @(12,r6),r2
+00002C18 5766                         mov.l @(24,r6),r7
+00002C1A D000                         mov.l #BossParallelMasterOffset,r0
+00002C1C 307C                         add r7,r0
+00002C1E 6702                         mov.l @r0,r7
+00002C20 372C                         add r2,r7
+00002C22 470B                         jsr @r7
+00002C24 0009                         nop
+00002C26 D000                         mov.l #$24000200,r0
+00002C28 6002                         mov.l @r0,r0
+00002C2A 5162                         mov.l @(8,r6),r1
+00002C2C E002                         mov #2,r0
+00002C2E 2102                         mov.l r0,@r1
+00002C30 AFE7                         bra BossMasterJobs
+00002C32 0009                         nop
+00002C34                      BossMasterJobsDone:
+00002C34 6EF6                         mov.l @r15+,r14
+00002C36 6DF6                         mov.l @r15+,r13
+00002C38 6CF6                         mov.l @r15+,r12
+00002C3A 6BF6                         mov.l @r15+,r11
+00002C3C 6AF6                         mov.l @r15+,r10
+00002C3E 69F6                         mov.l @r15+,r9
+00002C40 68F6                         mov.l @r15+,r8
+00002C42 67F6                         mov.l @r15+,r7
+00002C44 66F6                         mov.l @r15+,r6
+00002C46 65F6                         mov.l @r15+,r5
+00002C48 64F6                         mov.l @r15+,r4
+00002C4A 63F6                         mov.l @r15+,r3
+00002C4C 62F6                         mov.l @r15+,r2
+00002C4E 61F6                         mov.l @r15+,r1
+00002C50 4F26                         lds.l @r15+,pr
+00002C52 000B                         rts
+00002C54 0009                         nop
+00002C60 0000 0000 0000    +          lits
+00002C90                              cnop 0,4
+00002C90 0000 0000            EggMasterOffset: dc.l 0
+00002C94 0000 0000            BossParallelMasterOffset: dc.l 0
+00002C98 0000 0000 0000    +  EggMasterWork: dcb.l 24,0
+00002CF8                      
+00002CF8                              include "32x/boss-dissolve-pipeline.asm"
+00002CF8                      ; Original mode5 pixel debris. Slave owns RNG, pool and full-screen overlay.
+00002CF8                      ; Source pixel traversal and stable particle ordering are retained exactly.
+00002CF8                      BossDissolveInit:
+00002CF8 4F22                         sts.l pr,@-r15
+00002CFA 2F06                         mov.l r0,@-r15
+00002CFC 2F16                         mov.l r1,@-r15
+00002CFE 2F26                         mov.l r2,@-r15
+00002D00 2F36                         mov.l r3,@-r15
+00002D02 2F46                         mov.l r4,@-r15
+00002D04 2F56                         mov.l r5,@-r15
+00002D06 2F66                         mov.l r6,@-r15
+00002D08 2F76                         mov.l r7,@-r15
+00002D0A 2F86                         mov.l r8,@-r15
+00002D0C 2F96                         mov.l r9,@-r15
+00002D0E 2FA6                         mov.l r10,@-r15
+00002D10 2FB6                         mov.l r11,@-r15
+00002D12 2FC6                         mov.l r12,@-r15
+00002D14 2FD6                         mov.l r13,@-r15
+00002D16 2FE6                         mov.l r14,@-r15
+00002D18 6273                         mov r7,r2
+00002D1A B000                         bsr BDP_Header
+00002D1C 0009                         nop
+00002D1E D000                         mov.l #BossParticlePoolAddress,r0
+00002D20 2102                         mov.l r0,@r1
+00002D22 502B                         mov.l @(44,r2),r0
+00002D24 302C                         add r2,r0
+00002D26 D300                         mov.l #$20000000,r3
+00002D28 203B                         or r3,r0
+00002D2A 707F                         add #127,r0
+00002D2C 7001                         add #1,r0
+00002D2E 1101                         mov.l r0,@(4,r1)
+00002D30 5028                         mov.l @(32,r2),r0
+00002D32 302C                         add r2,r0
+00002D34 D300                         mov.l #BossDissolveDataOffset-EggBankInit,r3
+00002D36 303C                         add r3,r0
+00002D38 6002                         mov.l @r0,r0
+00002D3A 302C                         add r2,r0
+00002D3C 1104                         mov.l r0,@(16,r1)
+00002D3E 9300                         mov.w #512,r3
+00002D40 303C                         add r3,r0
+00002D42 1103                         mov.l r0,@(12,r1)
+00002D44 303C                         add r3,r0
+00002D46 1105                         mov.l r0,@(20,r1)
+00002D48 E000                         mov #0,r0
+00002D4A 110D                         mov.l r0,@(52,r1)
+00002D4C B000                         bsr BD_Init
+00002D4E 0009                         nop
+00002D50 6EF6                         mov.l @r15+,r14
+00002D52 6DF6                         mov.l @r15+,r13
+00002D54 6CF6                         mov.l @r15+,r12
+00002D56 6BF6                         mov.l @r15+,r11
+00002D58 6AF6                         mov.l @r15+,r10
+00002D5A 69F6                         mov.l @r15+,r9
+00002D5C 68F6                         mov.l @r15+,r8
+00002D5E 67F6                         mov.l @r15+,r7
+00002D60 66F6                         mov.l @r15+,r6
+00002D62 65F6                         mov.l @r15+,r5
+00002D64 64F6                         mov.l @r15+,r4
+00002D66 63F6                         mov.l @r15+,r3
+00002D68 62F6                         mov.l @r15+,r2
+00002D6A 61F6                         mov.l @r15+,r1
+00002D6C 60F6                         mov.l @r15+,r0
+00002D6E 4F26                         lds.l @r15+,pr
+00002D70 000B                         rts
+00002D72 0009                         nop
+00002D78 0000 0000 0000    +          lits
+00002D84                      
+00002D84                      ; R2=resident bank; return R1=shared uncached particle header.
+00002D84                      BDP_Header:
+00002D84 512B                         mov.l @(44,r2),r1
+00002D86 312C                         add r2,r1
+00002D88 D000                         mov.l #$20000000,r0
+00002D8A 210B                         or r0,r1
+00002D8C 000B                         rts
+00002D8E 7110                         add #16,r1
+00002D90 0000 0000                    lits
+00002D94                      ; Cache controls use the decoder's cached alias. R2=bank, R3=first bytes,
+00002D94                      ; R5=first base. Reset logical cursors when changing pool ownership.
+00002D94                      BDP_Cache:
+00002D94 D000                         mov.l #BossCacheFirstBaseAddress,r0
+00002D96 2052                         mov.l r5,@r0
+00002D98 D000                         mov.l #BossCacheFirstBytesAddress,r0
+00002D9A 2032                         mov.l r3,@r0
+00002D9C 5527                         mov.l @(28,r2),r5
+00002D9E D000                         mov.l #64576,r0
+00002DA0 3058                         sub r5,r0
+00002DA2 303C                         add r3,r0
+00002DA4 D500                         mov.l #BossCacheCapacityAddress,r5
+00002DA6 2502                         mov.l r0,@r5
+00002DA8 E000                         mov #0,r0
+00002DAA D500                         mov.l #BossCacheCountAddress,r5
+00002DAC 2502                         mov.l r0,@r5
+00002DAE D500                         mov.l #BossCacheEndAddress,r5
+00002DB0 2502                         mov.l r0,@r5
+00002DB2 D500                         mov.l #BossCacheFirstEndAddress,r5
+00002DB4 000B                         rts
+00002DB6 2502                         mov.l r0,@r5
+00002DB8 0000 0000 0000    +          lits
+00002DD4                      
+00002DD4                      BossDissolveSpawn:
+00002DD4 2F26                         mov.l r2,@-r15
+00002DD6 2F36                         mov.l r3,@-r15
+00002DD8 2F46                         mov.l r4,@-r15
+00002DDA 2F56                         mov.l r5,@-r15
+00002DDC 2F66                         mov.l r6,@-r15
+00002DDE 2F76                         mov.l r7,@-r15
+00002DE0 2F86                         mov.l r8,@-r15
+00002DE2 2F96                         mov.l r9,@-r15
+00002DE4 2FA6                         mov.l r10,@-r15
+00002DE6 2FB6                         mov.l r11,@-r15
+00002DE8 2FC6                         mov.l r12,@-r15
+00002DEA 2FD6                         mov.l r13,@-r15
+00002DEC 2FE6                         mov.l r14,@-r15
+00002DEE 6A13                         mov r1,r10
+00002DF0 57EE                         mov.l @(56,r14),r7
+00002DF2 D000                         mov.l #EggBankOffset,r0
+00002DF4 307C                         add r7,r0
+00002DF6 6002                         mov.l @r0,r0
+00002DF8 6273                         mov r7,r2
+00002DFA 3208                         sub r0,r2
+00002DFC BFC2                         bsr BDP_Header
+00002DFE 0009                         nop
+00002E00 6E13                         mov r1,r14
+00002E02 50E2                         mov.l @(8,r14),r0
+00002E04 9300                         mov.w #2048,r3
+00002E06 3032                         cmp/hs r3,r0
+00002E08 8B00                         bf BDP_SpawnHasCapacity
+00002E0A A000                         bra BDP_SpawnExit
+00002E0C 0009                         nop
+00002E0E                      BDP_SpawnHasCapacity:
+00002E0E 50ED                         mov.l @(52,r14),r0
+00002E10 2008                         tst r0,r0
+00002E12 8B00                         bf BDP_Reserved
+00002E14 E001                         mov #1,r0
+00002E16 1E0D                         mov.l r0,@(52,r14)
+00002E18 D500                         mov.l #BossParticlePoolAddress+16384,r5
+00002E1A 9300                         mov.w #6144,r3
+00002E1C BFBA                         bsr BDP_Cache
+00002E1E 0009                         nop
+00002E20                      BDP_Reserved:
+00002E20 506A                         mov.l @(40,r6),r0
+00002E22 1E06                         mov.l r0,@(24,r14)
+00002E24 506B                         mov.l @(44,r6),r0
+00002E26 1E07                         mov.l r0,@(28,r14)
+00002E28 7AFA                         add #-6,r10
+00002E2A 60A5                         mov.w @r10+,r0
+00002E2C 600D                         extu.w r0,r0
+00002E2E 4008                         shll2 r0
+00002E30 6122                         mov.l @r2,r1
+00002E32 312C                         add r2,r1
+00002E34 011E                         mov.l @(r0,r1),r1
+00002E36 312C                         add r2,r1
+00002E38 60A1                         mov.w @r10,r0
+00002E3A 1E0B                         mov.l r0,@(44,r14)
+00002E3C 8511                         mov.w @(2,r1),r0
+00002E3E 55EB                         mov.l @(44,r14),r5
+00002E40 E301                         mov #1,r3
+00002E42 2538                         tst r3,r5
+00002E44 8900                         bt BDP_AnchorX
+00002E46 600B                         neg r0,r0
+00002E48 70FF                         add #-1,r0
+00002E4A                      BDP_AnchorX:
+00002E4A 53E6                         mov.l @(24,r14),r3
+00002E4C 303C                         add r3,r0
+00002E4E 1E06                         mov.l r0,@(24,r14)
+00002E50 8512                         mov.w @(4,r1),r0
+00002E52 E302                         mov #2,r3
+00002E54 2538                         tst r3,r5
+00002E56 8900                         bt BDP_AnchorY
+00002E58 600B                         neg r0,r0
+00002E5A 70FF                         add #-1,r0
+00002E5C                      BDP_AnchorY:
+00002E5C 53E7                         mov.l @(28,r14),r3
+00002E5E 303C                         add r3,r0
+00002E60 1E07                         mov.l r0,@(28,r14)
+00002E62 8518                         mov.w @(16,r1),r0
+00002E64 9300                         mov.w #$7FFF,r3
+00002E66 2039                         and r3,r0
+00002E68 4008                         shll2 r0
+00002E6A 4008                         shll2 r0
+00002E6C 5121                         mov.l @(4,r2),r1
+00002E6E 312C                         add r2,r1
+00002E70 310C                         add r0,r1
+00002E72 6912                         mov.l @r1,r9
+00002E74 392C                         add r2,r9
+00002E76 8512                         mov.w @(4,r1),r0
+00002E78 6303                         mov r0,r3
+00002E7A 1E08                         mov.l r0,@(32,r14)
+00002E7C 8513                         mov.w @(6,r1),r0
+00002E7E 6403                         mov r0,r4
+00002E80 1E09                         mov.l r0,@(36,r14)
+00002E82 8517                         mov.w @(14,r1),r0
+00002E84 8802                         cmp/eq #2,r0
+00002E86 8B00                         bf BDP_PixelStream
+00002E88 6091                         mov.w @r9,r0
+00002E8A 600D                         extu.w r0,r0
+00002E8C 390C                         add r0,r9 ; monochrome prefix precedes the unchanged compressed pixels
+00002E8E                      BDP_PixelStream:
+00002E8E D000                         mov.l #EggDecodePoseAddress,r0
+00002E90 400B                         jsr @r0
+00002E92 0009                         nop
+00002E94 6D93                         mov r9,r13
+00002E96                      BDP_RowsReady:
+00002E96 5BE9                         mov.l @(36,r14),r11
+00002E98 EA01                         mov #1,r10
+00002E9A 50EB                         mov.l @(44,r14),r0
+00002E9C C801                         tst #1,r0
+00002E9E 8900                         bt BDP_Row
+00002EA0 EAFF                         mov #-1,r10
+00002EA2                      BDP_Row:
+00002EA2 5CE8                         mov.l @(32,r14),r12
+00002EA4 53E6                         mov.l @(24,r14),r3
+00002EA6 54E7                         mov.l @(28,r14),r4
+00002EA8                      BDP_Pixel:
+00002EA8 62D4                         mov.b @r13+,r2
+00002EAA 622C                         extu.b r2,r2
+00002EAC 61E3                         mov r14,r1
+00002EAE B000                         bsr BD_SpawnPixel
+00002EB0 0009                         nop
+00002EB2 50E2                         mov.l @(8,r14),r0
+00002EB4 9100                         mov.w #2048,r1
+00002EB6 3012                         cmp/hs r1,r0
+00002EB8 8900                         bt BDP_SpawnExit
+00002EBA 33AC                         add r10,r3
+00002EBC 4C10                         dt r12
+00002EBE 8BF3                         bf BDP_Pixel
+00002EC0 50E7                         mov.l @(28,r14),r0
+00002EC2 E101                         mov #1,r1
+00002EC4 52EB                         mov.l @(44,r14),r2
+00002EC6 6523                         mov r2,r5
+00002EC8 E202                         mov #2,r2
+00002ECA 2528                         tst r2,r5
+00002ECC 8900                         bt BDP_NextRow
+00002ECE E1FF                         mov #-1,r1
+00002ED0                      BDP_NextRow:
+00002ED0 301C                         add r1,r0
+00002ED2 1E07                         mov.l r0,@(28,r14)
+00002ED4 4B10                         dt r11
+00002ED6 8BE4                         bf BDP_Row
+00002ED8                      BDP_SpawnExit:
+00002ED8 6EF6                         mov.l @r15+,r14
+00002EDA 6DF6                         mov.l @r15+,r13
+00002EDC 6CF6                         mov.l @r15+,r12
+00002EDE 6BF6                         mov.l @r15+,r11
+00002EE0 6AF6                         mov.l @r15+,r10
+00002EE2 69F6                         mov.l @r15+,r9
+00002EE4 68F6                         mov.l @r15+,r8
+00002EE6 67F6                         mov.l @r15+,r7
+00002EE8 66F6                         mov.l @r15+,r6
+00002EEA 65F6                         mov.l @r15+,r5
+00002EEC 64F6                         mov.l @r15+,r4
+00002EEE 63F6                         mov.l @r15+,r3
+00002EF0 62F6                         mov.l @r15+,r2
+00002EF2 D000                         mov.l #KReturn,r0
+00002EF4 307C                         add r7,r0
+00002EF6 402B                         jmp @r0
+00002EF8 0009                         nop
+00002EFA 0000 0000 0000    +          lits
+00002F10                      
+00002F10                      BossDissolveTick:
+00002F10 2F26                         mov.l r2,@-r15
+00002F12 2F36                         mov.l r3,@-r15
+00002F14 2F46                         mov.l r4,@-r15
+00002F16 2F56                         mov.l r5,@-r15
+00002F18 2F66                         mov.l r6,@-r15
+00002F1A 2F76                         mov.l r7,@-r15
+00002F1C 2F86                         mov.l r8,@-r15
+00002F1E 2F96                         mov.l r9,@-r15
+00002F20 2FA6                         mov.l r10,@-r15
+00002F22 2FB6                         mov.l r11,@-r15
+00002F24 2FC6                         mov.l r12,@-r15
+00002F26 2FD6                         mov.l r13,@-r15
+00002F28 2FE6                         mov.l r14,@-r15
+00002F2A 63E2                         mov.l @r14,r3 ; original frame origin saved by EggSpecial
+00002F2C 54EC                         mov.l @(48,r14),r4
+00002F2E D000                         mov.l #EggBucketsReadyAddress,r0
+00002F30                      BDP_Wait:
+00002F30 6102                         mov.l @r0,r1
+00002F32 E202                         mov #2,r2
+00002F34 3120                         cmp/eq r2,r1
+00002F36 8BFB                         bf BDP_Wait
+00002F38 57EE                         mov.l @(56,r14),r7
+00002F3A D000                         mov.l #EggBankOffset,r0
+00002F3C 307C                         add r7,r0
+00002F3E 6002                         mov.l @r0,r0
+00002F40 6273                         mov r7,r2
+00002F42 3208                         sub r0,r2
+00002F44 BF1E                         bsr BDP_Header
+00002F46 0009                         nop
+00002F48 6E13                         mov r1,r14
+00002F4A 5CE2                         mov.l @(8,r14),r12
+00002F4C 2CC8                         tst r12,r12
+00002F4E 8B00                         bf BDP_NonEmpty
+00002F50 A000                         bra BDP_Empty
+00002F52 0009                         nop
+00002F54                      BDP_NonEmpty:
+00002F54 6033                         mov r3,r0
+00002F56 1E0A                         mov.l r0,@(40,r14)
+00002F58 1E6B                         mov.l r6,@(44,r14)
+00002F5A 1E4C                         mov.l r4,@(48,r14)
+00002F5C 9400                         mov.w #320,r4
+00002F5E 9600                         mov.w #224,r6
+00002F60 E7FF                         mov #-1,r7
+00002F62 EDFF                         mov #-1,r13
+00002F64 6AE2                         mov.l @r14,r10
+00002F66 6BA3                         mov r10,r11
+00002F68                      BDP_Update:
+00002F68 85A3                         mov.w @(6,r10),r0
+00002F6A 600D                         extu.w r0,r0
+00002F6C 6503                         mov r0,r5
+00002F6E 4019                         shlr8 r0
+00002F70 4001                         shlr r0
+00002F72 6203                         mov r0,r2
+00002F74 6053                         mov r5,r0
+00002F76 4009                         shlr2 r0
+00002F78 4001                         shlr r0
+00002F7A C93F                         and #63,r0
+00002F7C 7020                         add #32,r0
+00002F7E 3206                         cmp/hi r0,r2
+00002F80 8900                         bt BDP_Cull
+00002F82                              include "32x/boss-dissolve-position-inline.asm"
+00002F82                      ; Exact BD_Position integer math, specialized for the Tick loop.
+00002F82                      ; Inputs R5=packed state, R2=age, R10=record, R14=header.
+00002F82                      ; Outputs R0=X/R3=Y; preserves persistent extrema R4/R6/R7/R13.
+00002F82 6053                         mov r5,r0
+00002F84 C907                         and #7,r0
+00002F86 6303                         mov r0,r3
+00002F88 6053                         mov r5,r0
+00002F8A 4009                         shlr2 r0
+00002F8C 4001                         shlr r0
+00002F8E C93F                         and #63,r0
+00002F90 6133                         mov r3,r1
+00002F92 4108                         shll2 r1
+00002F94 4108                         shll2 r1
+00002F96 4108                         shll2 r1
+00002F98 301C                         add r1,r0
+00002F9A 55E4                         mov.l @(16,r14),r5
+00002F9C 015C                         mov.b @(r0,r5),r1
+00002F9E 222E                         mulu.w r2,r2
+00002FA0 081A                         sts macl,r8
+00002FA2 281F                         muls.w r1,r8
+00002FA4 091A                         sts macl,r9
+00002FA6 4919                         shlr8 r9
+00002FA8 699F                         exts.w r9,r9
+00002FAA 223F                         muls.w r3,r2
+00002FAC 031A                         sts macl,r3
+00002FAE 339C                         add r9,r3
+00002FB0 84A5                         mov.b @(5,r10),r0
+00002FB2 600C                         extu.b r0,r0
+00002FB4 4000                         shll r0
+00002FB6 55E3                         mov.l @(12,r14),r5
+00002FB8 015D                         mov.w @(r0,r5),r1
+00002FBA 707F                         add #127,r0
+00002FBC 7001                         add #1,r0
+00002FBE 9900                         mov.w #511,r9
+00002FC0 2099                         and r9,r0
+00002FC2 095D                         mov.w @(r0,r5),r9
+00002FC4 213F                         muls.w r3,r1
+00002FC6 001A                         sts macl,r0
+00002FC8 4029                         shlr16 r0
+00002FCA 600F                         exts.w r0,r0
+00002FCC 65A1                         mov.w @r10,r5
+00002FCE 305C                         add r5,r0
+00002FD0 293F                         muls.w r3,r9
+00002FD2 031A                         sts macl,r3
+00002FD4 4818                         shll8 r8
+00002FD6 4800                         shll r8
+00002FD8 338C                         add r8,r3
+00002FDA 4329                         shlr16 r3
+00002FDC 633F                         exts.w r3,r3
+00002FDE 65A3                         mov r10,r5
+00002FE0 7502                         add #2,r5
+00002FE2 6551                         mov.w @r5,r5
+00002FE4 335C                         add r5,r3
+00002FE6 4011                         cmp/pz r0
+00002FE8 8B00                         bf BDP_Cull
+00002FEA 4311                         cmp/pz r3
+00002FEC 8B00                         bf BDP_Cull
+00002FEE 9100                         mov.w #320,r1
+00002FF0 3012                         cmp/hs r1,r0
+00002FF2 8900                         bt BDP_Cull
+00002FF4 9100                         mov.w #224,r1
+00002FF6 3312                         cmp/hs r1,r3
+00002FF8 8900                         bt BDP_Cull
+00002FFA 3043                         cmp/ge r4,r0
+00002FFC 8900                         bt BDP_MinY
+00002FFE 6403                         mov r0,r4
+00003000                      BDP_MinY:
+00003000 3363                         cmp/ge r6,r3
+00003002 8900                         bt BDP_MaxX
+00003004 6633                         mov r3,r6
+00003006                      BDP_MaxX:
+00003006 3077                         cmp/gt r7,r0
+00003008 8B00                         bf BDP_MaxY
+0000300A 6703                         mov r0,r7
+0000300C                      BDP_MaxY:
+0000300C 33D7                         cmp/gt r13,r3
+0000300E 8B00                         bf BDP_Draw
+00003010 6D33                         mov r3,r13
+00003012                      BDP_Draw:
+00003012 4318                         shll8 r3
+00003014 4300                         shll r3
+00003016 330C                         add r0,r3
+00003018 51EA                         mov.l @(40,r14),r1
+0000301A 331C                         add r1,r3
+0000301C 84A4                         mov.b @(4,r10),r0
+0000301E 2300                         mov.b r0,@r3
+00003020 60A2                         mov.l @r10,r0
+00003022 2B02                         mov.l r0,@r11
+00003024 50A1                         mov.l @(4,r10),r0
+00003026 1B01                         mov.l r0,@(4,r11)
+00003028 85A3                         mov.w @(6,r10),r0
+0000302A 600D                         extu.w r0,r0
+0000302C 9100                         mov.w #512,r1
+0000302E 301C                         add r1,r0
+00003030 81B3                         mov.w r0,@(6,r11)
+00003032 7B08                         add #8,r11
+00003034                      BDP_Cull:
+00003034 7A08                         add #8,r10
+00003036 4C10                         dt r12
+00003038 8B96                         bf BDP_Update
+0000303A 1E46                         mov.l r4,@(24,r14)
+0000303C 1E67                         mov.l r6,@(28,r14)
+0000303E 1E78                         mov.l r7,@(32,r14)
+00003040 1ED9                         mov.l r13,@(36,r14)
+00003042 60E2                         mov.l @r14,r0
+00003044 61B3                         mov r11,r1
+00003046 3108                         sub r0,r1
+00003048 4109                         shlr2 r1
+0000304A 4101                         shlr r1
+0000304C 1E12                         mov.l r1,@(8,r14)
+0000304E 2118                         tst r1,r1
+00003050 8B00                         bf BDP_Dirty
+00003052 E000                         mov #0,r0
+00003054 1E0D                         mov.l r0,@(52,r14)
+00003056 57F7                         mov.l @(28,r15),r7
+00003058                              ; R7 remains the private kernel base; recover resident bank.
+00003058 D000                         mov.l #EggBankOffset,r0
+0000305A 307C                         add r7,r0
+0000305C 6002                         mov.l @r0,r0
+0000305E 6273                         mov r7,r2
+00003060 3208                         sub r0,r2
+00003062 D500                         mov.l #BossParticlePoolAddress,r5
+00003064 9300                         mov.w #22528,r3
+00003066 BE95                         bsr BDP_Cache
+00003068 0009                         nop
+0000306A                      BDP_Dirty:
+0000306A 50E8                         mov.l @(32,r14),r0
+0000306C 4011                         cmp/pz r0
+0000306E 8B00                         bf BDP_TickExit
+00003070 56EB                         mov.l @(44,r14),r6
+00003072 5165                         mov.l @(20,r6),r1
+00003074 50E6                         mov.l @(24,r14),r0
+00003076 2102                         mov.l r0,@r1
+00003078 52E8                         mov.l @(32,r14),r2
+0000307A 3208                         sub r0,r2
+0000307C 7201                         add #1,r2
+0000307E 50E7                         mov.l @(28,r14),r0
+00003080 1101                         mov.l r0,@(4,r1)
+00003082 53E9                         mov.l @(36,r14),r3
+00003084 3308                         sub r0,r3
+00003086 7301                         add #1,r3
+00003088 4228                         shll16 r2
+0000308A 223B                         or r3,r2
+0000308C 1122                         mov.l r2,@(8,r1)
+0000308E 710C                         add #12,r1
+00003090 1615                         mov.l r1,@(20,r6)
+00003092 51EC                         mov.l @(48,r14),r1
+00003094 6012                         mov.l @r1,r0
+00003096 7001                         add #1,r0
+00003098 2102                         mov.l r0,@r1
+0000309A A000                         bra BDP_TickExit
+0000309C 0009                         nop
+0000309E                      BDP_Empty:
+0000309E 50ED                         mov.l @(52,r14),r0
+000030A0 2008                         tst r0,r0
+000030A2 8900                         bt BDP_TickExit
+000030A4 E000                         mov #0,r0
+000030A6 1E0D                         mov.l r0,@(52,r14)
+000030A8 57F7                         mov.l @(28,r15),r7
+000030AA D000                         mov.l #EggBankOffset,r0
+000030AC 307C                         add r7,r0
+000030AE 6002                         mov.l @r0,r0
+000030B0 6273                         mov r7,r2
+000030B2 3208                         sub r0,r2
+000030B4 D500                         mov.l #BossParticlePoolAddress,r5
+000030B6 9300                         mov.w #22528,r3
+000030B8 BE6C                         bsr BDP_Cache
+000030BA 0009                         nop
+000030BC                      BDP_TickExit:
+000030BC 6EF6                         mov.l @r15+,r14
+000030BE 6DF6                         mov.l @r15+,r13
+000030C0 6CF6                         mov.l @r15+,r12
+000030C2 6BF6                         mov.l @r15+,r11
+000030C4 6AF6                         mov.l @r15+,r10
+000030C6 69F6                         mov.l @r15+,r9
+000030C8 68F6                         mov.l @r15+,r8
+000030CA 67F6                         mov.l @r15+,r7
+000030CC 66F6                         mov.l @r15+,r6
+000030CE 65F6                         mov.l @r15+,r5
+000030D0 64F6                         mov.l @r15+,r4
+000030D2 63F6                         mov.l @r15+,r3
+000030D4 62F6                         mov.l @r15+,r2
+000030D6 D000                         mov.l #KReturn,r0
+000030D8 307C                         add r7,r0
+000030DA 402B                         jmp @r0
+000030DC 0009                         nop
+000030DE 0000 0000 0000    +          lits
+000030F8                              cnop 0,4
+000030F8                      BossDissolveDataOffset:
+000030F8 0000 0000                    dc.l 0
+000030FC                              include "32x/boss-dissolve-kernel.asm"
+000030FC                      ; Exact original sprite-mode5 pixel debris helpers.
+000030FC                      ; Header: pool0, RNG4, count8, Q14-sine pointer12, B-table pointer16,
+000030FC                      ;         seed-shuffle pointer20. Pool has2048 exact8-byte records:
+000030FC                      ; X/Y signedwords0/2, nativepaletteindex4, angle5,
+000030FC                      ; word6=(age<<9)|((life-32)<<3)|A. B=trunc(-64*A/life).
+000030FC                      ; Dense STABLE compaction retains original particle draw/birth order.
+000030FC                      ; All data stays in SDRAM. Owner-only spawn/update; both CPUs can draw the
+000030FC                      ; same compacted records, using storedAge-1 after the owner ages them.
+000030FC                      
+000030FC                      ; R1=header,R0=seed. ClobbersR0/R2..R9; preservesR1 andPR.
+000030FC                      BD_Init:
+000030FC 6913                         mov r1,r9
+000030FE 5891                         mov.l @(4,r9),r8
+00003100 6703                         mov r0,r7
+00003102 E000                         mov #0,r0
+00003104 1902                         mov.l r0,@(8,r9)
+00003106 E07C                         mov #124,r0
+00003108 2802                         mov.l r0,@r8
+0000310A 7804                         add #4,r8
+0000310C 5595                         mov.l @(20,r9),r5
+0000310E E101                         mov #1,r1
+00003110 E237                         mov #55,r2
+00003112                      BD_Seed:
+00003112 6054                         mov.b @r5+,r0
+00003114 600C                         extu.b r0,r0
+00003116 4008                         shll2 r0
+00003118 217A                         xor r7,r1
+0000311A 271A                         xor r1,r7
+0000311C 217A                         xor r7,r1
+0000311E 3178                         sub r7,r1
+00003120 0816                         mov.l r1,@(r0,r8)
+00003122 4210                         dt r2
+00003124 8BF5                         bf BD_Seed
+00003126 E203                         mov #3,r2
+00003128                      BD_Warmup:
+00003128 5891                         mov.l @(4,r9),r8
+0000312A 7804                         add #4,r8
+0000312C E07C                         mov #124,r0
+0000312E E118                         mov #24,r1
+00003130                      BD_WarmFar:
+00003130 6382                         mov.l @r8,r3
+00003132 048E                         mov.l @(r0,r8),r4
+00003134 3348                         sub r4,r3
+00003136 2832                         mov.l r3,@r8
+00003138 4110                         dt r1
+0000313A 8FF9                         bf/s BD_WarmFar
+0000313C 7804                         add #4,r8
+0000313E E0A0                         mov #-96,r0
+00003140 E11F                         mov #31,r1
+00003142                      BD_WarmNear:
+00003142 6382                         mov.l @r8,r3
+00003144 048E                         mov.l @(r0,r8),r4
+00003146 3348                         sub r4,r3
+00003148 2832                         mov.l r3,@r8
+0000314A 4110                         dt r1
+0000314C 8FF9                         bf/s BD_WarmNear
+0000314E 7804                         add #4,r8
+00003150 4210                         dt r2
+00003152 8BE9                         bf BD_Warmup
+00003154 000B                         rts
+00003156 6193                         mov r9,r1
+00003158                              lits
+00003158                      
+00003158                      ; Original lagged subtractive RNG ($3304). R1=224-byte state; R0=result.
+00003158                      ; Preserves all other registers. Array words occupy offsets4..220.
+00003158                      BD_Random:
+00003158 2F26                         mov.l r2,@-r15
+0000315A 2F36                         mov.l r3,@-r15
+0000315C 6012                         mov.l @r1,r0
+0000315E 70FC                         add #-4,r0
+00003160 4015                         cmp/pl r0
+00003162 8900                         bt BD_RandomIndex
+00003164 D000                         mov #220,r0
+00003166                      BD_RandomIndex:
+00003166 2102                         mov.l r0,@r1
+00003168 031E                         mov.l @(r0,r1),r3
+0000316A 70A0                         add #-96,r0
+0000316C 4015                         cmp/pl r0
+0000316E 8900                         bt BD_RandomLag
+00003170 D200                         mov #220,r2
+00003172 302C                         add r2,r0
+00003174                      BD_RandomLag:
+00003174 021E                         mov.l @(r0,r1),r2
+00003176 3328                         sub r2,r3
+00003178 0136                         mov.l r3,@(r0,r1)
+0000317A 6033                         mov r3,r0
+0000317C 63F6                         mov.l @r15+,r3
+0000317E 000B                         rts
+00003180 62F6                         mov.l @r15+,r2
+00003184 0000 0000 0000               lits
+00003188                      
+00003188                      ; R1=header,R2=nonzero palette index,R3/R4=screen X/Y.
+00003188                      ; R0=1 emitted,0 transparent/full. PreservesR1..R4/PR; clobbersR5..R9.
+00003188                      BD_SpawnPixel:
+00003188 2228                         tst r2,r2
+0000318A 8900                         bt BD_SpawnFull
+0000318C 5012                         mov.l @(8,r1),r0
+0000318E 9500                         mov.w #2048,r5
+00003190 3052                         cmp/hs r5,r0
+00003192 8900                         bt BD_SpawnFull
+00003194 4F22                         sts.l pr,@-r15
+00003196 2F16                         mov.l r1,@-r15
+00003198 6813                         mov r1,r8
+0000319A 6512                         mov.l @r1,r5
+0000319C 6903                         mov r0,r9
+0000319E 4008                         shll2 r0
+000031A0 4000                         shll r0
+000031A2 350C                         add r0,r5
+000031A4 6033                         mov r3,r0
+000031A6 2501                         mov.w r0,@r5
+000031A8 6043                         mov r4,r0
+000031AA 8151                         mov.w r0,@(2,r5)
+000031AC 6023                         mov r2,r0
+000031AE 8054                         mov.b r0,@(4,r5)
+000031B0 5111                         mov.l @(4,r1),r1
+000031B2 BFD1                         bsr BD_Random
+000031B4 0009                         nop
+000031B6 6603                         mov r0,r6
+000031B8 C93F                         and #63,r0
+000031BA 4008                         shll2 r0
+000031BC 4000                         shll r0
+000031BE 6703                         mov r0,r7
+000031C0 6063                         mov r6,r0
+000031C2 4019                         shlr8 r0
+000031C4 C907                         and #7,r0
+000031C6 207B                         or r7,r0
+000031C8 8153                         mov.w r0,@(6,r5)
+000031CA 6063                         mov r6,r0
+000031CC 4029                         shlr16 r0
+000031CE 8055                         mov.b r0,@(5,r5)
+000031D0 7901                         add #1,r9
+000031D2 1892                         mov.l r9,@(8,r8)
+000031D4 61F6                         mov.l @r15+,r1
+000031D6 4F26                         lds.l @r15+,pr
+000031D8 000B                         rts
+000031DA E001                         mov #1,r0
+000031DC                      BD_SpawnFull:
+000031DC 000B                         rts
+000031DE E000                         mov #0,r0
+000031E0 0000                         lits
+000031E2                      
+000031E2                      ; R1=record,R2=age,R4=header. R0=X,R3=Y.
+000031E2                      ; PreservesR1/R2/R4/R10..R14; clobbersR5..R9/MACL.
+000031E2                      ; Analytic original trajectory: D=A*t+((B*t*t)>>8),
+000031E2                      ; X=x0+(D*sinQ14>>16), Y=y0+((D*cosQ14+(t*t<<9))>>16).
+000031E2                      BD_Position:
+000031E2 8513                         mov.w @(6,r1),r0
+000031E4 600D                         extu.w r0,r0
+000031E6 6503                         mov r0,r5
+000031E8 C907                         and #7,r0
+000031EA 6603                         mov r0,r6
+000031EC 6053                         mov r5,r0
+000031EE 4009                         shlr2 r0
+000031F0 4001                         shlr r0
+000031F2 C93F                         and #63,r0
+000031F4 6763                         mov r6,r7
+000031F6 4708                         shll2 r7
+000031F8 4708                         shll2 r7
+000031FA 4708                         shll2 r7
+000031FC 370C                         add r0,r7
+000031FE 5844                         mov.l @(16,r4),r8
+00003200 6073                         mov r7,r0
+00003202 078C                         mov.b @(r0,r8),r7
+00003204 222E                         mulu.w r2,r2
+00003206 081A                         sts macl,r8
+00003208 287F                         muls.w r7,r8
+0000320A 091A                         sts macl,r9
+0000320C 4919                         shlr8 r9
+0000320E 699F                         exts.w r9,r9
+00003210 226F                         muls.w r6,r2
+00003212 061A                         sts macl,r6
+00003214 369C                         add r9,r6
+00003216 8415                         mov.b @(5,r1),r0
+00003218 600C                         extu.b r0,r0
+0000321A 4000                         shll r0
+0000321C 5543                         mov.l @(12,r4),r5
+0000321E 075D                         mov.w @(r0,r5),r7
+00003220 707F                         add #127,r0
+00003222 7001                         add #1,r0
+00003224 9900                         mov.w #511,r9
+00003226 2099                         and r9,r0
+00003228 095D                         mov.w @(r0,r5),r9
+0000322A 276F                         muls.w r6,r7
+0000322C 001A                         sts macl,r0
+0000322E 4029                         shlr16 r0
+00003230 600F                         exts.w r0,r0
+00003232 6511                         mov.w @r1,r5
+00003234 305C                         add r5,r0
+00003236 296F                         muls.w r6,r9
+00003238 031A                         sts macl,r3
+0000323A 4818                         shll8 r8
+0000323C 4800                         shll r8
+0000323E 338C                         add r8,r3
+00003240 4329                         shlr16 r3
+00003242 633F                         exts.w r3,r3
+00003244 6513                         mov r1,r5
+00003246 7502                         add #2,r5
+00003248 6551                         mov.w @r5,r5
+0000324A 000B                         rts
+0000324C 335C                         add r5,r3
+0000324E 0000                         lits
+00003250                      
+00003250                              include "32x/boss-parallel-kernel.asm"
+00003250                      ; A single prepared-pose mailbox. The slave owns decoding and does not
+00003250                      ; release a cached pose until the master acknowledges its upper-half draw.
+00003250                      BossPublishScaled:
+00003250 4F22                         sts.l pr,@-r15
+00003252 D000                         mov.l #BossObjectWorkerStatusAddress,r0
+00003254 6002                         mov.l @r0,r0
+00003256 8802                         cmp/eq #2,r0
+00003258 8B00                         bf BossPublishDone
+0000325A B000                         bsr BossScaledMailbox
+0000325C 0009                         nop
+0000325E 6213                         mov r1,r2
+00003260 7210                         add #16,r2
+00003262 63E3                         mov r14,r3
+00003264 E418                         mov #24,r4
+00003266                      BossPublishCopy:
+00003266 6036                         mov.l @r3+,r0
+00003268 2202                         mov.l r0,@r2
+0000326A 7204                         add #4,r2
+0000326C 4410                         dt r4
+0000326E 8BFA                         bf BossPublishCopy
+00003270 D000                         mov.l #$24000200,r0
+00003272 6002                         mov.l @r0,r0
+00003274 E001                         mov #1,r0
+00003276 2102                         mov.l r0,@r1
+00003278                      BossPublishDone:
+00003278 4F26                         lds.l @r15+,pr
+0000327A 000B                         rts
+0000327C 0009                         nop
+00003280 0000 0000 0000    +          lits
+00003288                      BossWaitScaled:
+00003288 4F22                         sts.l pr,@-r15
+0000328A B000                         bsr BossScaledMailbox
+0000328C 0009                         nop
+0000328E                              ; Alternate two synchronization addresses. Some dynamic recompilers
+0000328E                              ; otherwise classify the successful ACK read as an idle poll and
+0000328E                              ; suspend this CPU after its own clear, with nobody left to wake it.
+0000328E D000                         mov.l #BossObjectWorkerStatusAddress,r0
+00003290 6002                         mov.l @r0,r0
+00003292 6012                         mov.l @r1,r0
+00003294 2008                         tst r0,r0
+00003296 8900                         bt BossScaledAcknowledged
+00003298                      BossScaledWaitAck:
+00003298 D000                         mov.l #BossObjectWorkerStatusAddress,r0
+0000329A 6002                         mov.l @r0,r0
+0000329C 6012                         mov.l @r1,r0
+0000329E 8802                         cmp/eq #2,r0
+000032A0 8BFA                         bf BossScaledWaitAck
+000032A2 D000                         mov.l #$24000200,r0
+000032A4 6002                         mov.l @r0,r0
+000032A6 E000                         mov #0,r0
+000032A8 2102                         mov.l r0,@r1
+000032AA                      BossScaledAcknowledged:
+000032AA 4F26                         lds.l @r15+,pr
+000032AC 000B                         rts
+000032AE 0009                         nop
+000032B0 0000 0000 0000    +          lits
+000032B8                      BossScaledMailbox:
+000032B8 50EE                         mov.l @(56,r14),r0
+000032BA D100                         mov.l #EggBankOffset,r1
+000032BC 310C                         add r0,r1
+000032BE 6112                         mov.l @r1,r1
+000032C0 3018                         sub r1,r0
+000032C2 510B                         mov.l @(44,r0),r1
+000032C4 310C                         add r0,r1
+000032C6 D000                         mov.l #$20000000,r0
+000032C8 210B                         or r0,r1
+000032CA 9000                         mov.w #512,r0
+000032CC 310C                         add r0,r1
+000032CE 000B                         rts
+000032D0 0009                         nop
+000032D2 0000 0000 0000    +          lits
+000032DC                      
+000032DC                              include "32x/boss-rect-kernel.asm"
+000032DC                      ; Compact source mode2: preceding metadata holds X1/Y1 and an odd color tag;
+000032DC                      ; the draw record holds X2/Y2. Reconstruct the original four-corner polygon.
+000032DC                      BossCompactRect:
+000032DC 6813                         mov r1,r8
+000032DE 78FE                         add #-2,r8
+000032E0 6081                         mov.w @r8,r0
+000032E2 600D                         extu.w r0,r0
+000032E4 4001                         shlr r0
+000032E6 C9FF                         and #255,r0
+000032E8 532C                         mov.l @(48,r2),r3
+000032EA 332C                         add r2,r3
+000032EC 003C                         mov.b @(r0,r3),r0
+000032EE 600C                         extu.b r0,r0
+000032F0 1E01                         mov.l r0,@(4,r14)
+000032F2 6811                         mov.w @r1,r8
+000032F4 8511                         mov.w @(2,r1),r0
+000032F6 6903                         mov r0,r9
+000032F8 5A6A                         mov.l @(40,r6),r10
+000032FA 5B6B                         mov.l @(44,r6),r11
+000032FC 71FA                         add #-6,r1
+000032FE 6211                         mov.w @r1,r2
+00003300 8511                         mov.w @(2,r1),r0
+00003302 6303                         mov r0,r3
+00003304 3288                         sub r8,r2
+00003306 32AC                         add r10,r2
+00003308 3398                         sub r9,r3
+0000330A 33BC                         add r11,r3
+0000330C 5DEE                         mov.l @(56,r14),r13
+0000330E D000                         mov.l #KVertices,r0
+00003310 3D0C                         add r0,r13
+00003312 1EDB                         mov.l r13,@(44,r14)
+00003314 2D22                         mov.l r2,@r13
+00003316 1D31                         mov.l r3,@(4,r13)
+00003318 1DA2                         mov.l r10,@(8,r13)
+0000331A 1D33                         mov.l r3,@(12,r13)
+0000331C 1DA4                         mov.l r10,@(16,r13)
+0000331E 1DB5                         mov.l r11,@(20,r13)
+00003320 1D26                         mov.l r2,@(24,r13)
+00003322 1DB7                         mov.l r11,@(28,r13)
+00003324 E004                         mov #4,r0
+00003326 1E0A                         mov.l r0,@(40,r14)
+00003328 32A7                         cmp/gt r10,r2
+0000332A 8B00                         bf BCR_XReady
+0000332C 6023                         mov r2,r0
+0000332E 62A3                         mov r10,r2
+00003330 6A03                         mov r0,r10
+00003332                      BCR_XReady:
+00003332 33B7                         cmp/gt r11,r3
+00003334 8B00                         bf BCR_YReady
+00003336 6033                         mov r3,r0
+00003338 63B3                         mov r11,r3
+0000333A 6B03                         mov r0,r11
+0000333C                      BCR_YReady:
+0000333C 1E24                         mov.l r2,@(16,r14)
+0000333E 1E35                         mov.l r3,@(20,r14)
+00003340 1EA6                         mov.l r10,@(24,r14)
+00003342 1EB7                         mov.l r11,@(28,r14)
+00003344 50EE                         mov.l @(56,r14),r0
+00003346 D100                         mov.l #EggUnionStart,r1
+00003348 310C                         add r0,r1
+0000334A 412B                         jmp @r1
+0000334C 0009                         nop
+00003350 0000 0000 0000    +          lits

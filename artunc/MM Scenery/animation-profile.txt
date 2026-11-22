@@ -1,0 +1,61 @@
+Measured native optimization (integrated6 immutable)
+=================================================
+Fixture: test_mm_32x.py busy-auto 1 1 30 2, original full scenery, two actors,
+32 lost rings, actual placed MM objects,600 NTSC video frames.
+Baseline SHA1919411e10b42128fdafb6a3b54c3569534478e0d0d1debfb81c6cb17a44ed4f:
+567 gameplay/presentation updates, longest hold2.
+Isolated in-memory animation candidate SHA4eb587c40393049e2043f5f688b26ab8d7a470b0834a632a5c0398799a265833:
+569 gameplay/presentation updates, longest hold2.
+
+The candidate precomputes exactly the seven VDP control words for each
+resident RAM animation upload. The runtime writes three longwords and the
+same final RAM-buffered control word as BBZ_UploadArt. It also selects the
+source act1/acts2..5 animation lists directly; all four times use those same
+respective source lists. Build assertions preserve this invariant.
+
+This is a measured two-update improvement, not evidence that the full busy
+case meets the unchanged598/600+hold<=1 requirements. Other native and GPU
+costs remain under investigation by the other task owners.
+
+The5952-byte atlas,48 animated tile identities,25 original poses, exact
+pose/hold clocks and all26 RAM DMA runs are unchanged. The26th run is a pose
+crossing the physical atlas split, not fragmented VRAM destination indices.
+Changing destination padding cannot eliminate that RAM split.
+
+Column coalescing (candidate9)
+=============================
+MM-only coalescing gathers the existing source words into C700/C780 buffers,
+then issues2DMAs, or4 at the32-tile name-table height wrap. The original
+streamer issued2DMAs per128pxchunk stripe (up to6). Both preserve VDP
+increment80 during transfer and restore increment2 on return.
+
+Independent actual68000/VRAM oracle:320columns across all5acts and both native
+planes, counts1..16, vertical wraps, negative positions and blank right edges;
+10,880sourcewords match and every other plane word remains unchanged.
+
+Strict candidate9 busy measurements (same600video-frame fixtures):
+act1Day mode1:588→589gameplay/presentation,hold2;
+act2Morning mode1:573→574gameplay,568→568presentation,hold2.
+This is a one-update gain and does not meet the unchangedfull-speed threshold.
+
+Runtime-gated isolation AFTER identical boot/warmup, candidate9 act1Day:
+noanimation591, nofullrowstream596, nocolumnstream596 (baseline588).
+Isolation disables rendering only in diagnosticROMs, never in engine source.
+
+Fixed staging DMA leaf (candidate9)
+==================================
+The final MM-only row/column streamers share MM_UploadStagedStrip. All sources
+are within FF:C700..C7FF, so DMA94=0,96=E3,97=7F are initialized once per
+complete strip. The upload leaf preserves D1/D2/D3/A0, avoiding per-run MOVEM.
+The exact final VDP control word remains RAM-buffered, and the same Z80 bus
+window ownership and VDP increment contracts are preserved.
+
+Independent nativeVRAM oracle passes:
+-320columns,10,880sourcewords,counts1..16,all5acts/bothplanes;
+-320rows,21,120sourcewords,counts1..32,all5acts/bothplanes;
+-all untouchednativeplane words preserved,negativepositions/wraps/blankedges.
+
+Combined stream candidate9 strictbusy:
+act1Day mode1:588→594updates/presentation,hold2;
+act2Morning mode1:573→579updates,568→575presentation,hold2.
+No framebuffer fidelity or timing thresholds were changed.

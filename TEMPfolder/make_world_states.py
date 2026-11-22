@@ -1,0 +1,2 @@
+from pathlib import Path
+s=Path('TEMPfolder/world_roulette_probe4b.py').read_text().replace('range(1100)','range(440)').replace('if n%40==0:','if n%5==0 and n>=270:').replace("'locks',hex(c.word(0xF568))", "'Pstates',c.byte(0xD005),hex(c.byte(0xD02A)),hex(c.word(0xD018)),hex(c.word(0xD01A)),hex(c.byte(0xF602)),hex(c.byte(0xF603)),'locks',hex(c.word(0xF568))");Path('TEMPfolder/world_roulette_states.py').write_text(s)

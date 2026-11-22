@@ -1,0 +1,26 @@
+ org $FFC780
+ move.w $FFFFF5C0.w,$FFF590.l
+ move.w $FFFFF5C2.w,$FFF594.l
+ move.l $FFFFF5C4.w,$FFCFD0.l
+ move.l $FFFFF5C8.w,$FFCFD4.l
+ move.l a0,$FFFFF5CC.w
+ move.w d7,$FFFFF5D0.w
+ movea.w $FFFFF5EC.w,a1
+ move.l $FFFFF5E6.w,(a1)+
+ move.w $FFFFF5EA.w,(a1)
+ moveq #1,d2
+ jsr ($14DA).l
+ lea ($FFFFF5D2).w,a1
+ move.w ($FFF590).l,(a1)+
+ move.w ($FFF594).l,(a1)+
+ move.l ($FFCFD0).l,(a1)+
+ move.l ($FFCFD4).l,(a1)+
+ move.b 4(a0),(a1)+
+ clr.b (a1)+
+ move.l a0,(a1)+
+ move.w d7,(a1)+
+ movea.w $FFFFF5EC.w,a1
+ move.l (a1)+,$FFFFF5F0.w
+ move.w (a1),$FFFFF5F4.w
+ move.l #$1AD98,(a0)
+ rts

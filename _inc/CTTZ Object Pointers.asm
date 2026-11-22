@@ -1,0 +1,19 @@
+CTTZ_ObjectPointers:
+	dc.l CTTZ_Obj008
+	dc.l CTTZ_Obj020
+	dc.l CTTZ_Obj084
+	dc.l CTTZ_Obj08C
+	dc.l CTTZ_Obj090
+	dc.l CTTZ_Obj0D8
+	dc.l CTTZ_Obj0E8
+	dc.l CTTZ_Obj0EC
+	dc.l CTTZ_Obj120
+	dc.l CTTZ_Obj128
+	dc.l CTTZ_Obj130
+	dc.l CTTZ_Obj138
+	dc.l CTTZ_Obj140
+	dc.l CTTZ_Obj144
+	dc.l CTTZ_Obj1CC
+	dc.l CTTZ_Obj298
+	dc.l CTTZ_Obj2A8
+	dc.l CTTZ_Obj2B0

@@ -1,0 +1,67 @@
+ org $95200
+ move.w sr,-(sp)
+ movem.l d0-d7/a0-a6,-(sp)
+ move.w ($A1512A).l,($FFFFA402).w
+ move.w ($A15128).l,($FFFFA404).w
+ tst.w ($FFFFA400).w
+ beq.s Native
+ clr.w ($FFFFA400).w
+ lea ($FFFFA410).w,a1
+ lea ($A15120).l,a2
+ move.l (a1)+,(a2)+
+ move.l (a1)+,(a2)+
+ addq.l #4,a1
+ addq.l #4,a2
+ move.l (a1)+,(a2)+
+ move.w ($FFFFA406).w,($A15128).l
+Native:
+ move.w ($FFFFA430).w,d6
+ beq.w Done
+ clr.w ($FFFFA430).w
+ cmpi.w #2,d6
+ bhs.s Arm
+ movea.l ($FFFFA434).w,a0
+ move.w ($FFFFA438).w,d0
+ movea.l ($FFFFA43A).w,a1
+ jsr (a1)
+ bra.w Result
+Arm:
+ cmpi.b #248,($C00008).l
+ bne.s Arm
+ move.w ($C00008).l,($FFFFA450).w
+ movea.l ($FFFFA434).w,a0
+ move.w ($FFFFA438).w,d0
+ jsr ($3B0882).l
+ move.w ($C00008).l,($FFFFA452).w
+ move.w ($FFFF7BCE).l,($FFFFA454).w
+ move.w (a0),($FFFFA456).w
+ move.l ($FFFF7BB8).l,($FFFFA458).w
+ lea ($A15120).l,a1
+ lea ($FFFFA4B0).w,a2
+ moveq #3,d0
+Before:move.l (a1)+,(a2)+
+ dbf d0,Before
+ jsr ($3B0D88).l
+ jsr ($3B05FA).l
+ move.l a0,($FFFFA45C).w
+ lea ($A15120).l,a1
+ lea ($FFFFA4C0).w,a2
+ moveq #3,d0
+After:move.l (a1)+,(a2)+
+ dbf d0,After
+ cmpi.w #3,d6
+ bne.s Result
+Active:cmpi.b #16,($C00008).l
+ bne.s Active
+ jsr ($3B0902).l
+ jsr ($3B0902).l
+ move.l ($FFFF7BB8).l,($FFFFA4D0).w
+ move.w ($FFFF3C00).l,($FFFFA4D4).w
+Result:
+ movem.l d0-d7/a0-a6,($FFFFA460).w
+ move.w sr,($FFFFA49C).w
+ move.w #1,($FFFFA432).w
+Done:
+ movem.l (sp)+,d0-d7/a0-a6
+ move.w (sp)+,ccr
+ rts

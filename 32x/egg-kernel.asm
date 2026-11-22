@@ -1,0 +1,1489 @@
+; PIC Egg Barrier polygon rasterizer. Records carry the original vertices.
+; r1=last vertex record; r0=tag, r2=bank, r3=frame origin, r4=rect counter.
+        include "32x/generated/egg-runtime.asm"
+EggSplitY: equ 80
+        org 0
+EggBankInit:
+        mov.l @(56,r1),r0
+        add r1,r0
+        mov #-1,r2
+        mov.l r2,@r0
+        rts
+        nop
+EggPalette:
+        mov.l @(56,r1),r0
+        add r1,r0
+        mov r0,r2
+        mov r4,r0
+        and #31,r0
+        mov.l @r2,r3
+        cmp/eq r3,r0
+        bt EggPaletteDone
+        mov.l r0,@r2
+        mov.l @(8,r1),r0
+        add r0,r1
+        mov r4,r0
+        and #31,r0
+        mov r0,r2
+        shll r0
+        add r2,r0
+        shll2 r0
+        shll2 r0
+        shll2 r0
+        add r0,r1
+        mov.l #BossPaletteTargetAddress,r2
+        mov.l @r2,r2
+        mov #96,r3
+        mov.l #$2000410A,r4
+        mov.w #$2000,r5
+EggPaletteWord:
+        mov r2,r0
+        shlr16 r0
+        shlr8 r0
+        cmp/eq #$20,r0
+        bf EggPaletteReady
+        mov.w @r4,r0
+        tst r5,r0
+        bt EggPaletteWord
+EggPaletteReady:
+        mov.w @r1+,r0
+        mov.w r0,@r2
+        add #2,r2
+        dt r3
+        bf EggPaletteWord
+EggPaletteDone:
+        rts
+        nop
+        lits
+EggSpecial:
+        ; Optional diagnostic isolates simultaneous SH-2 framebuffer writes.
+        ; Production builds retain the parallel top/bottom renderer.
+        if EggSerializeVDP
+        if EggMasterMode=0
+        mov.l r0,@-r15
+        mov.l r2,@-r15
+        mov.l r3,@-r15
+        mov.l #EggBucketsReadyAddress,r0
+EggDiagnosticWaitMaster:
+        mov.l @r0,r2
+        mov #2,r3
+        cmp/eq r3,r2
+        bf EggDiagnosticWaitMaster
+        mov.l @r15+,r3
+        mov.l @r15+,r2
+        mov.l @r15+,r0
+        endc
+        endc
+        sts.l pr,@-r15
+        mov r0,r5
+        mov.l #EggSpecial,r0
+        sub r0,r7
+        mov.l #KState,r0
+        add r7,r0
+        mov r0,r14
+        mov.l r7,@(56,r14)
+        mov.l r3,@r14
+        mov.l r4,@(48,r14)
+        mov r5,r0
+        and #255,r0
+        cmp/eq #32,r0
+        bf EggNotRing
+        bra EggRing
+        nop
+EggNotRing:
+        mov.l @(56,r2),r0
+        add r2,r0
+        add #4,r0
+        mov.l #$20000000,r3
+        or r3,r0
+        mov.l r0,@(12,r14)
+        mov.l @(48,r2),r0
+        add r2,r0
+        mov r0,r2
+        mov r5,r0
+        and #127,r0
+        mov #32,r3
+        cmp/hs r3,r0
+        bf EggColorSelected
+        mov #64,r3
+        cmp/hs r3,r0
+        bt EggColorSelected
+        add #64,r0
+EggColorSelected:
+        mov.b @(r0,r2),r0
+        extu.b r0,r0
+        mov.l r0,@(4,r14)
+        mov r5,r0
+        and #255,r0
+        mov #32,r2
+        cmp/hs r2,r0
+        bt EggNonScaled
+        bra EggScaled
+        nop
+EggNonScaled:
+        mov #64,r2
+        cmp/hs r2,r0
+        bt EggNonCompact
+        bra EggCompact
+        nop
+EggNonCompact:
+        mov r5,r0
+        tst #128,r0
+        bt EggFlatVertices
+        bra EggMeshTransform
+        nop
+EggFlatVertices:
+        mov.w @r1,r8
+        mov.l @(40,r6),r0
+        sub r0,r8
+        mov.w @(2,r1),r0
+        mov r0,r9
+        mov.l @(44,r6),r0
+        sub r0,r9
+        mov r5,r0
+        shlr8 r0
+        and #3,r0
+        add #3,r0
+        mov.l r0,@(40,r14)
+        mov r0,r5
+        add #-1,r0
+        mov #6,r2
+        muls.w r0,r2
+        sts macl,r0
+        sub r0,r1
+EggVerticesInit:
+        mov.l #KVertices,r0
+        add r7,r0
+        mov r0,r11
+        mov.l r0,@(44,r14)
+        mov.w #32767,r0
+        mov.l r0,@(16,r14)
+        mov.l r0,@(20,r14)
+        neg r0,r0
+        mov.l r0,@(24,r14)
+        mov.l r0,@(28,r14)
+EggReadVertex:
+        mov.w @r1,r0
+        sub r8,r0
+        mov.l r0,@r11
+        mov.l @(16,r14),r2
+        cmp/ge r2,r0
+        bt EggLeftReady
+        mov.l r0,@(16,r14)
+EggLeftReady:
+        mov.l @(24,r14),r2
+        cmp/ge r0,r2
+        bt EggRightReady
+        mov.l r0,@(24,r14)
+EggRightReady:
+        mov.w @(2,r1),r0
+        sub r9,r0
+        mov.l r0,@(4,r11)
+        mov.l @(20,r14),r2
+        cmp/ge r2,r0
+        bt EggTopReady
+        mov.l r0,@(20,r14)
+EggTopReady:
+        mov.l @(28,r14),r2
+        cmp/ge r0,r2
+        bt EggBottomReady
+        mov.l r0,@(28,r14)
+EggBottomReady:
+        add #8,r11
+        add #6,r1
+        dt r5
+        bf EggReadVertex
+        bra EggUnionStart
+        nop
+        lits
+EggUnionStart:
+        if EggMasterMode
+        bra EggPolygonDraw
+        nop
+        endc
+        ; All shield pieces share one union dirty rectangle. Clearing their
+        ; overlapping boxes individually costs more than drawing the shield.
+        mov.l @(12,r14),r0
+        mov.l @r0,r1
+        tst r1,r1
+        bt EggNewRect
+        mov.l @r1,r5
+        mov.l @(8,r1),r2
+        shlr16 r2
+        add r5,r2
+        add #-1,r2
+        mov.l @(24,r14),r0
+        cmp/ge r0,r2
+        bt EggUnionRight
+        mov r0,r2
+EggUnionRight:
+        mov.l @(16,r14),r0
+        cmp/ge r5,r0
+        bt EggUnionLeft
+        mov r0,r5
+EggUnionLeft:
+        mov.l r5,@r1
+        sub r5,r2
+        add #1,r2
+        mov.l @(4,r1),r5
+        mov.l @(8,r1),r3
+        extu.w r3,r3
+        add r5,r3
+        add #-1,r3
+        mov.l @(28,r14),r0
+        cmp/ge r0,r3
+        bt EggUnionBottom
+        mov r0,r3
+EggUnionBottom:
+        mov.l @(20,r14),r0
+        cmp/ge r5,r0
+        bt EggUnionTop
+        mov r0,r5
+EggUnionTop:
+        mov.l r5,@(4,r1)
+        sub r5,r3
+        add #1,r3
+        shll16 r2
+        or r3,r2
+        mov.l r2,@(8,r1)
+        bra EggRectReady
+        nop
+EggNewRect:
+        mov.l @(20,r6),r1
+        mov.l @(12,r14),r0
+        mov.l r1,@r0
+        mov.l @(16,r14),r0
+        mov.l r0,@r1
+        mov.l @(24,r14),r2
+        sub r0,r2
+        add #1,r2
+        mov.l @(20,r14),r0
+        mov.l r0,@(4,r1)
+        mov.l @(28,r14),r3
+        sub r0,r3
+        add #1,r3
+        shll16 r2
+        or r3,r2
+        mov.l r2,@(8,r1)
+        add #12,r1
+        mov.l r1,@(20,r6)
+        mov.l @(48,r14),r1
+        mov.l @r1,r0
+        add #1,r0
+        mov.l r0,@r1
+EggRectReady:
+        mov.l @(4,r14),r0
+        cmp/pz r0
+        bt EggPolygonDraw
+        bra EggDrawScaled
+        nop
+EggPolygonDraw:
+        mov.l @(4,r14),r5
+        mov r5,r0
+        shll8 r0
+        or r0,r5
+        mov r5,r0
+        shll16 r0
+        or r0,r5
+        mov.l @(20,r14),r7
+        mov.l @(28,r14),r8
+        cmp/eq r8,r7
+        bf EggWalkNonFlat
+        if EggMasterMode
+        mov #EggSplitY-1,r0
+        cmp/ge r7,r0
+        bt EggHorizontalHalfReady
+        bra KReturn
+        nop
+        else
+        mov #EggSplitY,r0
+        cmp/ge r0,r7
+        bt EggHorizontalHalfReady
+        bra KReturn
+        nop
+        endc
+EggHorizontalHalfReady:
+        cmp/pz r7
+        bt EggContinueReturn1
+        bra KReturn
+        nop
+EggContinueReturn1:
+        mov.w #223,r0
+        cmp/ge r7,r0
+        bt EggContinueReturn2
+        bra KReturn
+        nop
+EggContinueReturn2:
+        mov.l @(16,r14),r2
+        mov.l @(24,r14),r3
+        bra KFillClip
+        nop
+EggWalkNonFlat:
+        mov.l @(44,r14),r1
+        mov.l @(40,r14),r2
+        mov r1,r3
+        mov.w #32767,r4
+EggFindTop:
+        mov.l @(4,r1),r0
+        cmp/ge r4,r0
+        bt EggTopNext
+        mov r0,r4
+        mov r1,r3
+EggTopNext:
+        add #8,r1
+        dt r2
+        bf EggFindTop
+        mov.l @(44,r14),r0
+        mov.l #EggEdges-KVertices,r12
+        add r0,r12
+        mov r12,r13
+        add #20,r13
+        mov.l r3,@r12
+        mov.l r3,@r13
+        mov #8,r0
+        mov.l r0,@(4,r12)
+        neg r0,r0
+        mov.l r0,@(4,r13)
+        cmp/pz r7
+        bt EggWalkTopClipped
+        mov #0,r7
+EggWalkTopClipped:
+        if EggMasterMode
+        mov #EggSplitY-1,r0
+        else
+        mov #EggSplitY,r0
+        cmp/ge r0,r7
+        bt EggSlaveTopReady
+        mov r0,r7
+EggSlaveTopReady:
+        mov.w #223,r0
+        endc
+        cmp/ge r8,r0
+        bt EggWalkBottomClipped
+        mov r0,r8
+EggWalkBottomClipped:
+        cmp/gt r8,r7
+        bf EggContinueReturn3
+        bra KReturn
+        nop
+EggContinueReturn3:
+        mov r12,r1
+        bsr EggWalkEdge
+        nop
+        mov r13,r1
+        bsr EggWalkEdge
+        nop
+        mov.l @(12,r12),r9
+        mov.l @(16,r12),r11
+        mov.l @(12,r13),r10
+        mov.l @(16,r13),r4
+        bra KFillRow
+        nop
+        lits
+; Advance one convex-polygon edge to the current row. Original Q16 rounding.
+EggWalkEdge:
+        mov.l @r1,r2
+        mov.l @(4,r1),r3
+        add r2,r3
+        mov.l @(44,r14),r4
+        cmp/hs r4,r3
+        bt EggWalkEndCheck
+        mov.l @(40,r14),r0
+        shll2 r0
+        shll r0
+        add r0,r3
+EggWalkEndCheck:
+        mov.l @(40,r14),r0
+        shll2 r0
+        shll r0
+        add r4,r0
+        cmp/hs r0,r3
+        bf EggWalkWrapped
+        mov r4,r3
+EggWalkWrapped:
+        mov.l r3,@r1
+        mov.l @(4,r2),r9
+        mov.l @(4,r3),r10
+        sub r9,r10
+        cmp/pl r10
+        bf EggWalkEdge
+        mov.l @r3,r11
+        mov.l @r2,r2
+        sub r2,r11
+        mov.l @(44,r14),r0
+        mov.l #EggReciprocal-KVertices,r3
+        add r0,r3
+        mov r10,r0
+        shll2 r0
+        mov.l @(r0,r3),r3
+        dmuls.l r11,r3
+        sts macl,r3
+        mov.l r3,@(16,r1)
+        add r9,r10
+        mov.l r10,@(8,r1)
+        mov r7,r0
+        sub r9,r0
+        dmuls.l r0,r3
+        sts macl,r0
+        shll16 r2
+        add r0,r2
+        mov.l r2,@(12,r1)
+        rts
+        nop
+        lits
+KFillRow:
+        mov.l @(8,r12),r0
+        cmp/gt r0,r7
+        bf EggLeftEdgeReady
+        mov.l r10,@-r15
+        mov.l r4,@-r15
+        mov r12,r1
+        bsr EggWalkEdge
+        nop
+        mov.l @(12,r12),r9
+        mov.l @(16,r12),r11
+        mov.l @r15+,r4
+        mov.l @r15+,r10
+EggLeftEdgeReady:
+        mov.l @(8,r13),r0
+        cmp/gt r0,r7
+        bf EggRightEdgeReady
+        mov.l r9,@-r15
+        mov.l r11,@-r15
+        mov r13,r1
+        bsr EggWalkEdge
+        nop
+        mov.l @(12,r13),r10
+        mov.l @(16,r13),r4
+        mov.l @r15+,r11
+        mov.l @r15+,r9
+EggRightEdgeReady:
+        swap.w r9,r2
+        exts.w r2,r2
+        swap.w r10,r3
+        exts.w r3,r3
+        cmp/ge r2,r3
+        bt EggWalkSorted
+        mov r2,r0
+        mov r3,r2
+        mov r0,r3
+EggWalkSorted:
+KFillClip:
+        cmp/pz r2
+        bt KFillLeftReady
+        mov #0,r2
+KFillLeftReady:
+        mov.w #319,r0
+        cmp/ge r3,r0
+        bt KFillRightReady
+        mov r0,r3
+KFillRightReady:
+        cmp/gt r3,r2
+        bt KFillNext
+        mov r7,r0
+        shll8 r0
+        shll r0
+        add r2,r0
+        mov.l @r14,r1
+        add r1,r0
+        sub r2,r3
+        add #1,r3
+KFillSpan:
+        mov r0,r1
+        tst #1,r0
+        bt KFillPairs
+        mov.b r5,@r1
+        add #1,r1
+        add #-1,r3
+KFillPairs:
+        mov r1,r0
+        tst #2,r0
+        bt KLongSetup
+        mov #2,r0
+        cmp/hs r0,r3
+        bf KFillTail
+        mov.w r5,@r1
+        add #2,r1
+        add #-2,r3
+KLongSetup:
+        mov #16,r0
+        cmp/hs r0,r3
+        bf KLongTail
+KLong16:
+        mov.l r5,@r1
+        mov.l r5,@(4,r1)
+        mov.l r5,@(8,r1)
+        mov.l r5,@(12,r1)
+        add #16,r1
+        add #-16,r3
+        cmp/hs r0,r3
+        bt KLong16
+KLongTail:
+        mov #4,r0
+        cmp/hs r0,r3
+        bf KWordTail
+KLong4:
+        mov.l r5,@r1
+        add #4,r1
+        add #-4,r3
+        cmp/hs r0,r3
+        bt KLong4
+KWordTail:
+        mov #2,r0
+        cmp/hs r0,r3
+        bf KFillTail
+        mov.w r5,@r1
+        add #2,r1
+        add #-2,r3
+KFillTail:
+        tst r3,r3
+        bt KFillNext
+        mov.b r5,@r1
+KFillNext:
+        cmp/ge r8,r7
+        bf EggMoreRows
+        bra KReturn
+        nop
+EggMoreRows:
+        add r11,r9
+        add r4,r10
+        add #1,r7
+        bra KFillRow
+        nop
+KReturn:
+        mov #0,r1
+        lds.l @r15+,pr
+        rts
+        nop
+        lits
+        cnop 0,4
+KState: dcb.l 16,0
+KVertices: dcb.l 16,0
+EggEdges: dcb.l 10,0
+
+; Fixed 16x16 common-ring views, padded for five aligned overwrite stores.
+; No source-art DMA or palette conversion is performed during gameplay.
+EggRing:
+        mov.l @(40,r6),r7
+        add #-8,r7
+        mov.l @(44,r6),r8
+        add #-8,r8
+        mov.l #EggCameraAddress,r0
+        mov.l @r0,r2
+        add r2,r7
+        mov.l @(4,r0),r2
+        add r2,r8
+        mov r7,r0
+        and #3,r0
+        mov r0,r9
+        sub r9,r7
+        if EggMasterMode=0
+        mov.l @(20,r6),r1
+        mov.l r7,@r1
+        mov.l r8,@(4,r1)
+        mov.l #$00140010,r0
+        mov.l r0,@(8,r1)
+        add #12,r1
+        mov.l r1,@(20,r6)
+        mov.l @(48,r14),r1
+        mov.l @r1,r0
+        add #1,r0
+        mov.l r0,@r1
+        endc
+        mov.l #EggRingPhaseAddress,r0
+        mov.l @r0,r0
+        shll2 r0
+        add r9,r0
+        mov.w #320,r1
+        mulu.w r1,r0
+        sts macl,r0
+        mov.l @(56,r14),r1
+        mov.l #EggRingPixels,r9
+        add r1,r9
+        add r0,r9
+        mov #16,r11
+        if EggMasterMode
+        mov #0,r1
+        else
+        mov #EggSplitY,r1
+        endc
+        cmp/ge r1,r8
+        bt EggRingTopClipped
+        sub r8,r1
+        mov r1,r0
+        mov #20,r2
+        mulu.w r2,r0
+        sts macl,r0
+        add r0,r9
+        sub r1,r11
+        add r1,r8
+EggRingTopClipped:
+        if EggMasterMode
+        mov #EggSplitY,r0
+        else
+        mov.w #224,r0
+        endc
+        sub r8,r0
+        cmp/ge r11,r0
+        bt EggRingBottomClipped
+        mov r0,r11
+EggRingBottomClipped:
+        cmp/pl r11
+        bt EggRingYVisible
+        bra KReturn
+        nop
+EggRingYVisible:
+        mov #20,r4
+        mov r7,r2
+        add r4,r2
+        mov.w #320,r0
+        mov #0,r1
+        cmp/ge r2,r0
+        bt EggRingRightClipped
+        mov r0,r2
+EggRingRightClipped:
+        cmp/ge r1,r7
+        bt EggRingLeftClipped
+        sub r7,r1
+        add r1,r9
+        sub r1,r4
+        add r1,r7
+EggRingLeftClipped:
+        sub r7,r2
+        cmp/pl r2
+        bt EggRingXVisible
+        bra KReturn
+        nop
+EggRingXVisible:
+        mov r2,r5
+        shlr2 r5
+        mov #20,r4
+        sub r2,r4
+        mov r8,r0
+        shll8 r0
+        shll r0
+        add r7,r0
+        mov.l #$24020200,r10
+        add r0,r10
+EggRingRow:
+        mov r10,r1
+        mov r5,r3
+EggRingLong:
+        mov.l @r9+,r0
+        mov.l r0,@r1
+        add #4,r1
+        dt r3
+        bf EggRingLong
+        add r4,r9
+        mov.w #512,r0
+        add r0,r10
+        dt r11
+        bf EggRingRow
+        bra KReturn
+        nop
+        lits
+
+EggClear:
+        if EggMasterMode=0
+        tst r3,r3
+        bf EggOrdinaryClear
+        mov.l #EggMasterEntry-EggClear,r2
+        add r0,r2
+        jmp @r2
+        nop
+EggOrdinaryClear:
+        endc
+        mov.l @(56,r1),r0
+        add r1,r0
+        mov.l #$20000000,r5
+        or r5,r0
+        mov #0,r5
+        mov.l r5,@(4,r0)
+        mov.l r4,@-r15
+        mov.w #512,r1
+        sub r7,r1
+        mov #8,r4
+        mov #0,r0
+CTTZClearRow:
+        mov r7,r5
+        shlr2 r5
+        cmp/hs r4,r5
+        bf CTTZClearTail
+CTTZClearEight:
+        mov.l r0,@r2
+        mov.l r0,@(4,r2)
+        mov.l r0,@(8,r2)
+        mov.l r0,@(12,r2)
+        mov.l r0,@(16,r2)
+        mov.l r0,@(20,r2)
+        mov.l r0,@(24,r2)
+        mov.l r0,@(28,r2)
+        add #32,r2
+        add #-8,r5
+        cmp/hs r4,r5
+        bt CTTZClearEight
+CTTZClearTail:
+        tst r5,r5
+        bt CTTZClearNext
+CTTZClearWord:
+        mov.l r0,@r2
+        add #4,r2
+        dt r5
+        bf CTTZClearWord
+CTTZClearNext:
+        add r1,r2
+        dt r3
+        bf CTTZClearRow
+        mov.l @r15+,r4
+        rts
+        nop
+        lits
+
+
+EggLZDecode:
+CTTZLZToken:
+        mov.b @r7+,r0
+        extu.b r0,r0
+        mov r0,r3
+        and #15,r0
+        mov r0,r4
+        shlr2 r3
+        shlr2 r3
+        mov r3,r0
+        cmp/eq #15,r0
+        bf CTTZLZLiteralReady
+        mov.w #255,r5
+CTTZLZLiteralExtend:
+        mov.b @r7+,r0
+        extu.b r0,r0
+        add r0,r3
+        cmp/eq r5,r0
+        bt CTTZLZLiteralExtend
+CTTZLZLiteralReady:
+        sub r3,r2
+        tst r3,r3
+        bt CTTZLZAfterLiteral
+CTTZLZLiteral:
+        mov.b @r7+,r0
+        mov.b r0,@r11
+        add #1,r11
+        dt r3
+        bf CTTZLZLiteral
+CTTZLZAfterLiteral:
+        tst r2,r2
+        bt CTTZLZDone
+        mov.b @r7+,r0
+        extu.b r0,r5
+        mov.b @r7+,r0
+        extu.b r0,r0
+        shll8 r0
+        or r0,r5
+        mov r11,r9
+        sub r5,r9
+        mov r4,r0
+        cmp/eq #15,r0
+        bf CTTZLZMatchReady
+        mov.w #255,r5
+CTTZLZMatchExtend:
+        mov.b @r7+,r0
+        extu.b r0,r0
+        add r0,r4
+        cmp/eq r5,r0
+        bt CTTZLZMatchExtend
+CTTZLZMatchReady:
+        add #4,r4
+        sub r4,r2
+CTTZLZMatch:
+        mov.b @r9+,r0
+        mov.b r0,@r11
+        add #1,r11
+        dt r4
+        bf CTTZLZMatch
+        tst r2,r2
+        bf CTTTZLZTokenContinue
+CTTZLZDone:
+        rts
+        mov r8,r9
+CTTTZLZTokenContinue:
+        bra CTTZLZToken
+        nop
+        lits
+
+
+        cnop 0,4
+EggPaletteLast: dc.l -1
+EggUnionRect: dc.l 0
+
+        cnop 0,4
+
+EggCompact:
+        mov r5,r0
+        shlr8 r0
+        and #3,r0
+        add #3,r0
+        mov r0,r5
+        mov.l r0,@(40,r14)
+        mov.l @(56,r14),r7
+        mov.l #EggMeshOutput,r10
+        add r7,r10
+        mov r5,r11
+        add #-6,r1
+        mov #0,r8
+EggCompactVertex:
+        mov.w @r1+,r0
+        mov r0,r2
+        swap.b r2,r2
+        extu.b r2,r2
+        add #32,r2
+        extu.b r0,r3
+        add #-16,r3
+        mov.w r2,@r10
+        add #2,r10
+        mov.w r3,@r10
+        add #4,r10
+        add #1,r8
+        mov r8,r0
+        cmp/eq #2,r0
+        bf EggCompactNext
+        add #2,r1
+EggCompactNext:
+        dt r11
+        bf EggCompactVertex
+        mov.l #EggMeshOutput,r1
+        add r7,r1
+        mov #0,r8
+        mov #0,r9
+        bra EggVerticesInit
+        nop
+        lits
+EggMeshTransform:
+        ; r6 holds this record's camera-relative origin, prepared by each CPU.
+        ; Translate into source view space before the perspective divide.
+        mov.l @(40,r6),r0
+        mov.w #160,r2
+        sub r2,r0
+        mov.l r0,@(8,r14)
+        mov.l @(44,r6),r0
+        add #-112,r0
+        mov.l r0,@(36,r14)
+        mov.l @(56,r14),r7
+        mov.l #EggMeshSines,r10
+        add r7,r10
+        mov r10,r11
+        mov.l #EggOriginalSine,r9
+        add r7,r9
+        add #-6,r1
+        mov.w @(2,r1),r0
+        and #1,r0
+        mov #3,r13
+        mov.l #EggTriangle,r12
+        tst r0,r0
+        bt EggMeshShape
+        mov #4,r13
+        mov.l #EggQuad,r12
+EggMeshShape:
+        add r7,r12
+        mov.l r13,@(40,r14)
+        mov #3,r8
+EggMeshAngles:
+        mov.b @r1+,r0
+        extu.b r0,r0
+        shll r0
+        mov.w @(r0,r9),r2
+        mov.w r2,@r11
+        add #2,r11
+        add #127,r0
+        add #1,r0
+        mov.w #511,r2
+        and r2,r0
+        mov.w @(r0,r9),r2
+        mov.w r2,@r11
+        add #2,r11
+        dt r8
+        bf EggMeshAngles
+        mov.l #EggMeshOutput,r11
+        add r7,r11
+EggMeshVertex:
+        mov.w @r12+,r2
+        mov.w @r12+,r3
+        mov.w @r10,r0
+        muls.w r3,r0
+        sts macl,r4
+        shll2 r4
+        swap.w r4,r4
+        exts.w r4,r4
+        mov.w @(2,r10),r0
+        muls.w r3,r0
+        sts macl,r5
+        shll2 r5
+        swap.w r5,r5
+        exts.w r5,r5
+        mov.w @(6,r10),r0
+        muls.w r2,r0
+        sts macl,r7
+        mov.w @(4,r10),r0
+        muls.w r4,r0
+        sts macl,r8
+        add r8,r7
+        shll2 r7
+        swap.w r7,r7
+        exts.w r7,r7
+        mov.w @(6,r10),r0
+        muls.w r4,r0
+        sts macl,r8
+        mov.w @(4,r10),r0
+        muls.w r2,r0
+        sts macl,r3
+        sub r3,r8
+        shll2 r8
+        swap.w r8,r8
+        exts.w r8,r8
+        mov.w @(10,r10),r0
+        muls.w r7,r0
+        sts macl,r9
+        mov.w @(8,r10),r0
+        muls.w r5,r0
+        sts macl,r3
+        sub r3,r9
+        shll2 r9
+        swap.w r9,r9
+        exts.w r9,r9
+        mov.w @(8,r10),r0
+        muls.w r7,r0
+        sts macl,r3
+        mov.w @(10,r10),r0
+        muls.w r5,r0
+        sts macl,r4
+        add r4,r3
+        shll2 r3
+        swap.w r3,r3
+        exts.w r3,r3
+        mov.w #256,r0
+        add r0,r8
+        mov.l #$FFFFFF00,r2
+        mov.l r8,@r2
+        mov.l @(8,r14),r0
+        add r0,r9
+        shll8 r9
+        mov.l r9,@(4,r2)
+        mov #11,r0
+EggMeshDivideX:
+        dt r0
+        bf EggMeshDivideX
+        mov.l @(4,r2),r9
+        mov.l @(36,r14),r0
+        add r0,r3
+        shll8 r3
+        mov.l r3,@(4,r2)
+        mov.w #160,r0
+        add r0,r9
+        mov.w r9,@r11
+        add #2,r11
+        mov #11,r0
+EggMeshDivideY:
+        dt r0
+        bf EggMeshDivideY
+        mov.l @(4,r2),r3
+        add #112,r3
+        mov.w r3,@r11
+        add #4,r11
+        dt r13
+        bf EggMeshVertex
+        mov.l @(56,r14),r7
+        mov.l #EggMeshOutput,r1
+        add r7,r1
+        mov.l @(40,r14),r5
+        mov #0,r8
+        mov #0,r9
+        bra EggVerticesInit
+        nop
+        lits
+        cnop 0,4
+EggMeshSines: dcb.w 6,0
+EggMeshOutput: dcb.w 12,0
+EggTriangle: dc.w 0,-20,20,20,-20,20
+EggQuad: dc.w 20,-40,20,40,-20,40,-20,-40
+        cnop 0,4
+EggOriginalSine: incbin "32x/generated/aa-original-sine.bin"
+
+
+; The source uses inverse Q8 sprite scales for the foreground escape.
+; Decode immutable source pixels once; sample the resident pixels directly.
+EggScaled:
+        ; Cockpit sprites span the CPU split. Finish the top polygon pass
+        ; before compositing them, so a late polygon cannot cover the pilot.
+        mov.l #EggBucketsReadyAddress,r0
+EggCockpitWaitMaster:
+        mov.l @r0,r2
+        mov #2,r3
+        cmp/eq r3,r2
+        bf EggCockpitWaitMaster
+        mov.l @(56,r14),r7
+        mov #0,r0
+        mov.l r0,@(60,r14)
+        mov.l @(28,r6),r0
+        mov.l r0,@(60,r14)
+        add #-6,r1
+        mov.w @r1,r0
+        mov.l r0,@(8,r14)
+        mov.w @(2,r1),r0
+        mov.l r0,@(36,r14)
+        mov r5,r0
+        and #31,r0
+        shll2 r0
+        mov.l @(56,r14),r7
+        ; Bank base is the runtime kernel base minus its header32 offset.
+        mov.l @(56,r14),r7
+        mov.l #EggBankOffset,r3
+        add r7,r3
+        mov.l @r3,r3
+        mov r7,r2
+        sub r3,r2
+        mov.l #EggSourceLimits,r3
+        add r7,r3
+        mov.l @(r0,r3),r3
+        mov.l #EggSourceLimits,r1
+        add r7,r1
+        add r1,r3
+        mov.l #$80000000,r1
+        or r1,r3
+        mov.l r3,@(4,r14)
+        mov.l @r2,r1
+        add r2,r1
+        mov.l @(r0,r1),r1
+        add r2,r1
+        mov.w @(2,r1),r0
+        mov.l r0,@(16,r14)
+        mov.w @(4,r1),r0
+        mov.l r0,@(20,r14)
+        mov.w @(16,r1),r0
+        mov.w #$7FFF,r3
+        and r3,r0
+        shll2 r0
+        shll2 r0
+        mov.l @(4,r2),r1
+        add r2,r1
+        add r0,r1
+        mov.l @r1,r9
+        add r2,r9
+        mov.w @(4,r1),r0
+        mov r0,r3
+        mov.l r0,@(44,r14)
+        mov.w @(6,r1),r0
+        mov r0,r4
+        mov.l r0,@(40,r14)
+        mov.l #EggDecodePoseAddress,r0
+        jsr @r0
+        nop
+        mov.l r9,@(32,r14)
+        mov.l @(16,r14),r0
+        mov.l @(60,r14),r1
+        mov #1,r2
+        tst r2,r1
+        bt EggScaleXAnchor
+        neg r0,r0
+        mov.l @(44,r14),r2
+        sub r2,r0
+EggScaleXAnchor:
+        shll8 r0
+        mov.l @(8,r14),r2
+        bsr EggDivide
+        nop
+        mov.l @(40,r6),r1
+        add r1,r0
+        mov.l r0,@(16,r14)
+        mov.l @(44,r14),r0
+        shll8 r0
+        mov.l @(8,r14),r2
+        add r2,r0
+        add #-1,r0
+        bsr EggDivide
+        nop
+        mov.l @(16,r14),r1
+        add r1,r0
+        add #-1,r0
+        mov.l r0,@(24,r14)
+        mov.l @(20,r14),r0
+        mov.l @(60,r14),r1
+        mov #2,r2
+        tst r2,r1
+        bt EggScaleYAnchor
+        neg r0,r0
+        mov.l @(40,r14),r2
+        sub r2,r0
+EggScaleYAnchor:
+        shll8 r0
+        mov.l @(36,r14),r2
+        bsr EggDivide
+        nop
+        mov.l @(44,r6),r1
+        add r1,r0
+        mov.l r0,@(20,r14)
+        mov.l @(40,r14),r0
+        shll8 r0
+        mov.l @(36,r14),r2
+        add r2,r0
+        add #-1,r0
+        bsr EggDivide
+        nop
+        mov.l @(20,r14),r1
+        add r1,r0
+        add #-1,r0
+        mov.l r0,@(28,r14)
+        bra EggUnionStart
+        nop
+        lits
+EggDivide:
+        mov.l #$FFFFFF00,r3
+        mov.l r2,@r3
+        mov.l r0,@(4,r3)
+        mov #11,r1
+EggDivideWait:
+        dt r1
+        bf EggDivideWait
+        mov.l @(4,r3),r0
+        rts
+        nop
+        lits
+EggDrawScaled:
+        mov.l @(20,r14),r7
+        cmp/pz r7
+        bt EggScaledTop
+        mov #0,r7
+EggScaledTop:
+        mov.l @(28,r14),r8
+        mov.w #223,r0
+        cmp/ge r8,r0
+        bt EggScaledBottom
+        mov r0,r8
+EggScaledBottom:
+        cmp/gt r8,r7
+        bf EggScaledYVisible
+        bra KReturn
+        nop
+EggScaledYVisible:
+        mov.l @(16,r14),r9
+        cmp/pz r9
+        bt EggScaledLeft
+        mov #0,r9
+EggScaledLeft:
+        mov.l @(24,r14),r10
+        mov.w #319,r0
+        cmp/ge r10,r0
+        bt EggScaledRight
+        mov r0,r10
+EggScaledRight:
+        cmp/gt r10,r9
+        bf EggScaledXVisible
+        bra KReturn
+        nop
+EggScaledXVisible:
+        sub r9,r10
+        add #1,r10
+        mov.l @(44,r14),r12
+        mov.l @(8,r14),r4
+        mov #-1,r0
+        mov.l r0,@(24,r14)
+EggScaledRow:
+        mov.l @(20,r14),r0
+        mov r7,r1
+        sub r0,r1
+        mov.l @(36,r14),r0
+        mulu.w r0,r1
+        sts macl,r1
+        shlr8 r1
+        mov.l @(60,r14),r0
+        tst #2,r0
+        bt EggScaledVReady
+        mov.l @(40,r14),r0
+        add #-1,r0
+        sub r1,r0
+        mov r0,r1
+EggScaledVReady:
+        mov.l @(24,r14),r0
+        cmp/eq r1,r0
+        bf EggScaledNewRow
+        bra EggScaledReuseRow
+        nop
+EggScaledNewRow:
+        mov.l r1,@(24,r14)
+        mov #0,r0
+        mov.l r0,@(28,r14)
+        mulu.w r1,r12
+        sts macl,r11
+        mov.l @(32,r14),r0
+        add r0,r11
+        mov.l @(60,r14),r0
+        mov #0,r5
+        tst #1,r0
+        bt EggScaledHReady
+        mov #-1,r5
+        add r12,r11
+EggScaledHReady:
+        mov r1,r0
+        shll2 r0
+        mov.l @(4,r14),r3
+        mov.l #$7FFFFFFF,r2
+        and r2,r3
+        add r0,r3
+        mov.w @r3,r2
+        mov.w @(2,r3),r0
+        cmp/eq r0,r2
+        bf EggScaleContinue0_1
+        bra EggScaledNextRow
+        nop
+EggScaleContinue0_1:
+        tst r5,r5
+        bt EggScaledLimits
+        mov r12,r1
+        sub r0,r1
+        mov r12,r0
+        sub r2,r0
+        mov r1,r2
+EggScaledLimits:
+        mov.l r0,@(28,r14)
+        mov r2,r0
+        shll8 r0
+        add r4,r0
+        add #-1,r0
+        mov r4,r2
+        bsr EggDivide
+        nop
+        mov.l @(16,r14),r1
+        add r1,r0
+        cmp/ge r9,r0
+        bt EggScaledSpanLeft
+        mov r9,r0
+EggScaledSpanLeft:
+        mov.l r0,@(52,r14)
+        mov.l @(28,r14),r0
+        shll8 r0
+        add r4,r0
+        add #-1,r0
+        mov r4,r2
+        bsr EggDivide
+        nop
+        mov.l @(16,r14),r1
+        add r1,r0
+        add #-1,r0
+        mov r9,r1
+        add r10,r1
+        add #-1,r1
+        cmp/ge r0,r1
+        bt EggScaledSpanRight
+        mov r1,r0
+EggScaledSpanRight:
+        mov.l @(52,r14),r1
+        sub r1,r0
+        add #1,r0
+        cmp/pl r0
+        bt EggScaleContinue1_1
+        bra EggScaledNextRow
+        nop
+EggScaleContinue1_1:
+        mov r0,r2
+        mov.l r0,@(28,r14)
+        mov.l @(16,r14),r0
+        mov r1,r13
+        sub r0,r13
+        mulu.w r13,r4
+        sts macl,r13
+        mov r7,r0
+        shll8 r0
+        shll r0
+        add r1,r0
+        mov.l @r14,r1
+        add r0,r1
+        mov.l r1,@(48,r14)
+        mov.l @(56,r14),r1
+        mov.l #EggScaleRowBuffer,r0
+        add r0,r1
+        mov.l @(52,r14),r0
+        and #3,r0
+        add r0,r1
+EggScaledPixel:
+        mov r13,r0
+        shlr8 r0
+        xor r5,r0
+        mov.b @(r0,r11),r0
+        mov.b r0,@r1
+        add r4,r13
+        add #1,r1
+        dt r2
+        bf EggScaledPixel
+        bra EggScaledBlitRow
+        nop
+EggScaledReuseRow:
+        mov.l @(28,r14),r0
+        tst r0,r0
+        bf EggScaleContinue0_2
+        bra EggScaledNextRow
+        nop
+EggScaleContinue0_2:
+        mov r7,r0
+        shll8 r0
+        shll r0
+        mov.l @(52,r14),r1
+        add r1,r0
+        mov.l @r14,r1
+        add r0,r1
+        mov.l r1,@(48,r14)
+EggScaledBlitRow:
+        mov.l @(48,r14),r1
+        mov.l @(28,r14),r2
+        mov.l @(56,r14),r11
+        mov.l #EggScaleRowBuffer,r0
+        add r0,r11
+        mov.l @(52,r14),r0
+        and #3,r0
+        add r0,r11
+EggScaledBlitAlign:
+        mov r1,r0
+        tst #3,r0
+        bt EggScaledBlitLongs
+        mov.b @r11+,r0
+        mov.b r0,@r1
+        add #1,r1
+        add #-1,r2
+        tst r2,r2
+        bf EggScaleContinue0_3
+        bra EggScaledNextRow
+        nop
+EggScaleContinue0_3:
+        bra EggScaledBlitAlign
+        nop
+EggScaledBlitLongs:
+        mov #16,r3
+        cmp/hs r3,r2
+        bf EggScaledBlitFour
+EggScaledBlit16:
+        mov.l @r11+,r0
+        mov.l r0,@r1
+        mov.l @r11+,r0
+        mov.l r0,@(4,r1)
+        mov.l @r11+,r0
+        mov.l r0,@(8,r1)
+        mov.l @r11+,r0
+        mov.l r0,@(12,r1)
+        add #16,r1
+        add #-16,r2
+        cmp/hs r3,r2
+        bt EggScaledBlit16
+EggScaledBlitFour:
+        mov #4,r3
+        cmp/hs r3,r2
+        bf EggScaledBlitTail
+EggScaledBlit4:
+        mov.l @r11+,r0
+        mov.l r0,@r1
+        add #4,r1
+        add #-4,r2
+        cmp/hs r3,r2
+        bt EggScaledBlit4
+EggScaledBlitTail:
+        tst r2,r2
+        bf EggScaleContinue0_4
+        bra EggScaledNextRow
+        nop
+EggScaleContinue0_4:
+EggScaledBlitByte:
+        mov.b @r11+,r0
+        mov.b r0,@r1
+        add #1,r1
+        dt r2
+        bf EggScaledBlitByte
+EggScaledNextRow:
+        add #1,r7
+        cmp/ge r7,r8
+        bf EggScaledDone
+        bra EggScaledRow
+        nop
+EggScaledDone:
+        bra KReturn
+        nop
+        lits
+        cnop 0,4
+EggBankOffset: dc.l 0
+
+EggReciprocal:
+        dc.l 0,65536,32768,21845,16384,13107,10922,9362
+        dc.l 8192,7281,6553,5957,5461,5041,4681,4369
+        dc.l 4096,3855,3640,3449,3276,3120,2978,2849
+        dc.l 2730,2621,2520,2427,2340,2259,2184,2114
+        dc.l 2048,1985,1927,1872,1820,1771,1724,1680
+        dc.l 1638,1598,1560,1524,1489,1456,1424,1394
+        dc.l 1365,1337,1310,1285,1260,1236,1213,1191
+        dc.l 1170,1149,1129,1110,1092,1074,1057,1040
+        dc.l 1024,1008,992,978,963,949,936,923
+        dc.l 910,897,885,873,862,851,840,829
+        dc.l 819,809,799,789,780,771,762,753
+        dc.l 744,736,728,720,712,704,697,689
+        dc.l 682,675,668,661,655,648,642,636
+        dc.l 630,624,618,612,606,601,595,590
+        dc.l 585,579,574,569,564,560,555,550
+        dc.l 546,541,537,532,528,524,520,516
+        dc.l 512,508,504,500,496,492,489,485
+        dc.l 481,478,474,471,468,464,461,458
+        dc.l 455,451,448,445,442,439,436,434
+        dc.l 431,428,425,422,420,417,414,412
+        dc.l 409,407,404,402,399,397,394,392
+        dc.l 390,387,385,383,381,378,376,374
+        dc.l 372,370,368,366,364,362,360,358
+        dc.l 356,354,352,350,348,346,344,343
+        dc.l 341,339,337,336,334,332,330,329
+        dc.l 327,326,324,322,321,319,318,316
+        dc.l 315,313,312,310,309,307,306,304
+        dc.l 303,302,300,299,297,296,295,293
+        dc.l 292,291,289,288,287,286,284,283
+        dc.l 282,281,280,278,277,276,275,274
+        dc.l 273,271,270,269,268,267,266,265
+        dc.l 264,263,262,261,260,259,258,257
+        dc.l 256,255,254,253,252,251,250,249
+        dc.l 248,247,246,245,244,243,242,241
+        dc.l 240,240,239,238,237,236,235,234
+        dc.l 234,233,232,231,230,229,229,228
+        dc.l 227,226,225,225,224,223,222,222
+        dc.l 221,220,219,219,218,217,217,216
+        dc.l 215,214,214,213,212,212,211,210
+        dc.l 210,209,208,208,207,206,206,205
+        dc.l 204,204,203,202,202,201,201,200
+        dc.l 199,199,198,197,197,196,196,195
+        dc.l 195,194,193,193,192,192,191,191
+        dc.l 190,189,189,188,188,187,187,186
+        dc.l 186,185,185,184,184,183,183,182
+        dc.l 182,181,181,180,180,179,179,178
+        dc.l 178,177,177,176,176,175,175,174
+        dc.l 174,173,173,172,172,172,171,171
+        dc.l 170,170,169,169,168,168,168,167
+        dc.l 167,166,166,165,165,165,164,164
+        dc.l 163,163,163,162,162,161,161,161
+        dc.l 160,160,159,159,159,158,158,157
+        dc.l 157,157,156,156,156,155,155,154
+        dc.l 154,154,153,153,153,152,152,152
+        dc.l 151,151,151,150,150,149,149,149
+        dc.l 148,148,148,147,147,147,146,146
+        dc.l 146,145,145,145,144,144,144,144
+        dc.l 143,143,143,142,142,142,141,141
+        dc.l 141,140,140,140,140,139,139,139
+        dc.l 138,138,138,137,137,137,137,136
+        dc.l 136,136,135,135,135,135,134,134
+        dc.l 134,134,133,133,133,132,132,132
+        dc.l 132,131,131,131,131,130,130,130
+        dc.l 130,129,129,129,129,128,128,128
+        dc.l 128
+
+        cnop 0,4
+
+        cnop 0,4
+EggSourceLimits: incbin "32x/generated/egg-row-limits.bin"
+
+        cnop 0,4
+EggScaleRowBuffer: dcb.b 324,0
+
+
+        cnop 0,4
+EggRingPixels:
+        incbin "32x/generated/egg-rings.bin"
+        if EggMasterMode=0
+        include "32x/egg-master.asm"
+        endc
