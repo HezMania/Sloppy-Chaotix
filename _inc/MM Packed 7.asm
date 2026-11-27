@@ -26,7 +26,7 @@ MM_Objects5_0: incbin "objpos/mm5-morning.bin"
 MM_Objects5_1: incbin "objpos/mm5-day.bin"
         even
         even
-MM_Pal1_0: incbin "palette/Marina Madness 1 Morning.bin"
+MM_Pal1_1: incbin "palette/Marina Madness 1 Day.bin"
         even
         even
 MM_PaletteFrames4: incbin "artunc/MM Scenery/MM_PaletteFrames4.bin"

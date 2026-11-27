@@ -577,8 +577,8 @@ BPN_UploadSlot:
  bne.w @done
  bra.w @descriptor
 @full:
- cmpi.b #1,(v_egg_encounter).w
- beq.s @pairs
+ ; Owned full transfers share the six-byte pose ABI, including Egg.
+ ; Egg still bypasses delta above and retains its original record writer.
  tst.w (BPN_UseFIFO).l
  beq.s @pairs
  tst.w BPN_PoseCount(a2)
@@ -965,7 +965,7 @@ BPN_RecordExact:
  beq.s @tracked
  move.l d0,(a2)
  move.w d2,4(a2)
- bra.s @tail
+ bra.s BPN_RecordTail
 @tracked:
  move.w sr,-(sp)
  cmp.l (a2),d0
@@ -991,7 +991,7 @@ BPN_RecordExact:
  move.l (a2),d0
 @flags:
  move.w (sp)+,ccr ; marking a pair shifts bits; preserve original X
-@tail:
+BPN_RecordTail:
  cmpi.w #16,(v_mars_objectcount).w
  bhs.s @done
  ; Original short-list tail ends with MOVE.L #-1 (NZVC=1000, X unchanged).
@@ -1007,6 +1007,12 @@ BPN_ColdEntry:
  cmpi.b #7,(v_egg_encounter).w
  bhi.s @done
 @request:
+ ; The six additional encounters use the owned FIFO pipeline. Egg Barrier
+ ; retains its existing paired-transfer presentation path.
+ cmpi.b #1,(v_egg_encounter).w
+ beq.s @legacyEntry
+ move.w #2,(BPN_ColdRequest).w
+@legacyEntry:
  clr.w (CBMD_MainInProgress).l ; fresh scene revokes previous diagnostic flags
  jsr (BPN_ResetUpdateCredits).l
  clr.w (BPN_FullRecordFlag).l
@@ -1083,6 +1089,8 @@ BPN_ColdPrepare:
  bsr.w BPN_InputInit
  move.w #2,(BPN_Mode).l
  move.w #BPN_OwnerValue,(BPN_OwnerMagic).w
+ move.w #1,(BPN_UseFIFO).l
+ move.b #1,(CBMD_MainEnable).l
  jsr (CBMD_PinSceneScroll).l
  clr.b (BPN_ColdPhase).w
  moveq #0,d0

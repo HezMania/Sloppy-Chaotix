@@ -10,7 +10,13 @@ import hashlib,json,os,re,struct,subprocess,sys
 from pathlib import Path
 import test_boss_frame_pipeline as base
 from boss_md_abi import md_stream_offset
+from test_32x_sonic import patch_rom,rom_bytes,diagnostic_rom_address
 t=base.t;R=base.ROOT
+MAILBOX_BASE=0x95800 if os.environ.get('BOSS_NATIVE_BEFORE_MAIN_READY')or os.environ.get('BOSS_NATIVE_CALLBACK_READY')else 0x95200
+MAPPED=0x880000<=t.addr('Mars_VBlank')<0x900000
+if MAPPED:assert not(os.environ.get('BOSS_NATIVE_BEFORE_MAIN_READY')or os.environ.get('BOSS_NATIVE_CALLBACK_READY')),'Retired controls require their original immutable ROM'
+MAILBOX_BASE=diagnostic_rom_address(offset=0x800,size=0x280,legacy=MAILBOX_BASE,override_env='BOSS_NATIVE_MAILBOX_BASE')
+OBSERVER_BASE=diagnostic_rom_address(offset=0xA80,size=0x180,legacy=0x95000)
 
 def assemble(stem,source):
  stem.with_suffix('.asm').write_text(source)
@@ -24,13 +30,14 @@ def transform(image):
  frozen=[('BPN_BeginUpdate',bytes.fromhex('70004e75')),('BPN_EndUpdate',bytes.fromhex('4e75')),('BPN_LatePump',bytes.fromhex('4e75'))]
  if not os.environ.get('BOSS_NATIVE_TRY_READY'):frozen.append(('BPN_ServiceReady',bytes.fromhex('4e75')))
  for n,b in frozen:
-  a=t.addr(n);image[a:a+len(b)]=b
+  a=t.addr(n);patch_rom(image,a,b)
  target=t.addr('BP_MD_Replay');begin=t.addr('BPN_CommitPhysical');end=t.addr('BPN_CopyPoses')
- sites=[a for a in range(begin,end,2) if image[a:a+6]==struct.pack('>HI',0x4eb9,target)]
+ sites=[a for a in range(begin,end,2) if rom_bytes(image,a,6)==struct.pack('>HI',0x4eb9,target)]
  assert len(sites)==1,sites
- assert image[0x95000:0x95200]==b'\xff'*512
+ observer_allocation=0x180 if MAPPED else 0x200
+ assert rom_bytes(image,OBSERVER_BASE,observer_allocation)==b'\xff'*observer_allocation
  # Only the physical consumer's call is observed; no manual replay can pass.
- source=f''' org $95000
+ source=f''' org ${OBSERVER_BASE:X}
  move.w sr,-(sp)
  movem.l d0-d2/a1,-(sp)
  lea ($FFFF7F80).l,a1
@@ -52,17 +59,32 @@ def transform(image):
  jmp (${target:X}).l
 '''
  code=assemble(R/f'TEMPfolder/native-arm-observer-{os.getpid()}',source)
- image[0x95000:0x95000+len(code)]=code
- mailbox=mailbox_code();assert len(mailbox)<0x600
- assert image[0x95200:0x95800]==b'\xff'*0x600
- image[0x95200:0x95200+len(mailbox)]=mailbox
- image[sites[0]:sites[0]+6]=struct.pack('>HI',0x4eb9,0x95000)
+ assert len(code)<observer_allocation
+ patch_rom(image,OBSERVER_BASE,code)
+ mailbox=mailbox_code();allocation=0x280 if MAPPED else(0x400 if MAILBOX_BASE==0x95400 else 0x600)
+ assert len(mailbox)<allocation,(len(mailbox),allocation)
+ assert rom_bytes(image,MAILBOX_BASE,allocation)==b'\xff'*allocation
+ patch_rom(image,MAILBOX_BASE,mailbox)
+ if os.environ.get('BOSS_NATIVE_BEFORE_MAIN_READY'):
+  entry=t.addr('CBMD_MainCapture');target=t.addr('BPN_MainCaptureEnabled')
+  assert rom_bytes(image,entry,6)==struct.pack('>HI',0x4eb9,target)
+  observer=assemble(R/f'TEMPfolder/before-main-inputs-{os.getpid()}',f''' org $95700
+ move.w sr,-(sp)
+ movem.l d0-d7/a0-a6,($FFFFA680).w
+ move.w (sp),($FFFFA6BC).w
+ move.w (sp)+,ccr
+ jmp (${target:X}).l
+''')
+  assert rom_bytes(image,0x95700,len(observer))==b'\xff'*len(observer)
+  patch_rom(image,0x95700,observer)
+  patch_rom(image,entry,struct.pack('>HI',0x4eb9,0x95700))
+ patch_rom(image,sites[0],struct.pack('>HI',0x4eb9,OBSERVER_BASE))
  struct.pack_into('>H',image,0x18e,sum(struct.unpack('>'+str((len(image)-512)//2)+'H',image[512:]))&65535)
  return bytes(image)
 
 def mailbox_code():
- try_address=t.addr('BPN_TryServiceReady') if os.environ.get('BOSS_NATIVE_TRY_READY') else 0
- source=f''' org $95200
+ try_address=(0x95400 if os.environ.get('BOSS_NATIVE_BEFORE_MAIN_READY')or os.environ.get('BOSS_NATIVE_CALLBACK_READY')else t.addr('BPN_TryServiceReady')) if os.environ.get('BOSS_NATIVE_TRY_READY') else 0
+ source=f''' org ${MAILBOX_BASE:X}
  move.w sr,-(sp)
  movem.l d0-d7/a0-a6,-(sp)
  move.w ($A1512A).l,($FFFFA402).w
@@ -176,6 +198,7 @@ TryReady:
  jsr (${try_address:X}).l
  movem.l d0-d7/a0-a6,($FFFFA640).w
  move.w sr,($FFFFA67C).w
+ move.w ($FFFFA274).w,($FFFFA67E).w
  bra.s Result
 Canary:
  dc.l $12345678,$ABCDEF01,$13572468,$FEDCBA98,$24681357,$80000001,$7FFFFFFF,$55AA55AA
@@ -200,10 +223,11 @@ def proof(ctx):
   if v is None:return c.word(a)<<16|c.word(a+2)
   t.lng(c,a,v)
  # Add a generic native call mailbox without changing the raw COMM mailbox.
- c.word(0xa300,0x4ef9);long(0xa302,0x95200)
+ c.word(0xa300,0x4ef9);long(0xa302,MAILBOX_BASE)
  def call(name,action=1,a0=slot,d0=0,line=248,h=0):
   c.byte(0xa44e,line);c.byte(0xa44f,h)
-  long(0xa434,0xffff0000|a0);c.word(0xa438,d0);long(0xa43a,t.addr(name));c.word(0xa432,0);c.word(0xa430,action)
+  target=0x95400 if(os.environ.get('BOSS_NATIVE_BEFORE_MAIN_READY')or os.environ.get('BOSS_NATIVE_CALLBACK_READY'))and name=='BPN_TryServiceReady'else t.addr(name)
+  long(0xa434,0xffff0000|a0);c.word(0xa438,d0);long(0xa43a,target);c.word(0xa432,0);c.word(0xa430,action)
   for _ in range(12):
    c.run(1)
    if c.word(0xa432):return
@@ -225,10 +249,15 @@ def proof(ctx):
  prefix=bytes(c.byte(slot+i) for i in range(0x40,0x364));published=c.word(t.addr('v_mars_publishcount')&65535)
  if os.environ.get('BOSS_NATIVE_TRY_READY'):
   c.word(0xf5aa,0x4250)
+  if os.environ.get('BOSS_NATIVE_BEFORE_MAIN_READY')or os.environ.get('BOSS_NATIVE_CALLBACK_READY'):c.byte(0x7d79,1)
   call('BPN_TryServiceReady',action=4)
   assert long(0x7bf0)==0,'Early READY retained AwaitCaptureSlot'
   assert bytes(c.byte(0xa600+i)for i in range(60))==bytes(c.byte(0xa640+i)for i in range(60)),'Successful READY changed caller GPRs'
-  assert c.word(0xa63c)==c.word(0xa67c),'Successful READY changed caller SR'
+  if os.environ.get('BOSS_NATIVE_BEFORE_MAIN_READY'):
+   assert bytes(c.byte(0xa600+i)for i in range(60))==bytes(c.byte(0xa680+i)for i in range(60)),'Pre-main service changed MainCapture GPR inputs'
+   assert c.word(0xa63c)==c.word(0xa6bc),'Pre-main service changed MainCapture full SR input'
+  if not os.environ.get('BOSS_NATIVE_BEFORE_MAIN_READY'):assert c.word(0xa63c)==c.word(0xa67c),'Successful READY changed caller SR'
+  if os.environ.get('BOSS_NATIVE_CALLBACK_READY'):assert c.word(0xa67e)==c.word(0xa600+7*4+2),'Callback lost its stolen highwater store'
   for _ in range(12):
    c.run(1)
    if long(0x7bb4):break
@@ -239,7 +268,7 @@ def proof(ctx):
   assert long(0x7bb8)==long(0x7bb4)==1 and long(0x7bf0)==0,'Early READY duplicate promotion/stale await'
   assert prefix==bytes(c.byte(slot+i)for i in range(0x40,0x364)) and c.word(t.addr('v_mars_publishcount')&65535)==published,'Early READY resent or mutated the payload'
   assert t.swapped(t.state_chunks(c)[3])[0xfff0:0xfff2]==b'\xbe\xef'
-  report=dict(passed=True,rom_sha256=hashlib.sha256(t.ROM.read_bytes()).hexdigest(),real_READY_first_Sent_receipt=True,matching_Await_cleared_before_ARM=True,actual_VBlank_MD_replay=True,full_tuple_ACK_before_replay=True,all_GPR_and_full_SR_preserved=True,duplicate_poll_idempotent=True,immutable_prefix=True,performance_acceptance=False)
+  report=dict(passed=True,rom_sha256=hashlib.sha256(t.ROM.read_bytes()).hexdigest(),real_READY_first_Sent_receipt=True,matching_Await_cleared_before_ARM=True,actual_VBlank_MD_replay=True,full_tuple_ACK_before_replay=True,all_GPR_preserved=True,full_SR_preserved_before_MainCapture=True,before_main_ready_control=bool(os.environ.get('BOSS_NATIVE_BEFORE_MAIN_READY')),callback_ready_control=bool(os.environ.get('BOSS_NATIVE_CALLBACK_READY')),duplicate_poll_idempotent=True,immutable_prefix=True,performance_acceptance=False)
   (R/'32x/generated/test-boss-native-try-ready.json').write_text(json.dumps(report,indent=2));print(json.dumps(report),flush=True)
   return report
  call('BPN_UploadSlot');assert c.word(slot)&0x124==0x124 and long(0x7bb0)==1,'Real READY receipt was not promoted'
@@ -278,6 +307,7 @@ def proof(ctx):
  assert log[5:10]==[epoch,ticket,epoch,epoch,ticket],('Native full identity mismatch',log)
  assert (log[10]<<16|log[11])==1 and log[12]==0,'Receipt was not counted/cleared before replay'
  vram=t.swapped(t.state_chunks(c)[3]);assert vram[0xfff0:0xfff2]==b'\xbe\xef','Owned MD marker was not physically replayed'
+ if ctx.get('HUD_pixel_probe'):ctx['HUD_pixel_probe'](locals())
  for _ in range(3):call('BPN_PollArmACK')
  assert long(0x7bb8)==1 and long(0x7bb4)==1,'Duplicate polls counted the receipt twice'
  # A second frame uses the complete real native upload, including its actual

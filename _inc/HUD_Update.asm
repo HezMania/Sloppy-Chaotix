@@ -235,6 +235,9 @@ HudDb_XY:
 HudDb_XY2:
 		moveq	#7,d6
 		lea	(Art_Text).l,a1
+        if Hybrid32X
+        jsr (Mars_MapA1).l
+        endc
 
 HudDb_XYLoop:
 		rol.w	#4,d1

@@ -1,6 +1,7 @@
 """Actual native/SH2 SSZ one-record panels versus original vertex expansion."""
 import hashlib,json,os,struct,subprocess,sys,traceback
 import test_boss_compact_rect as q
+from test_32x_sonic import rom_bytes
 from test_ring_loss import RenderState
 t=q.t
 
@@ -32,7 +33,7 @@ Done:
  p=subprocess.run([str(t.ROOT/'asm68k.exe'),'/p','/o','ae-',str(stem.with_suffix('.asm'))+','+str(stem.with_suffix('.bin'))],capture_output=True)
  assert not p.returncode,p.stdout+p.stderr
  for i,b in enumerate(stem.with_suffix('.bin').read_bytes()):c.byte(0xa300+i,b)
- table=t.ROM.read_bytes()[t.addr('CB_unk_9D303E'):t.addr('CB_unk_9D303E')+72]
+ table=rom_bytes(t.ROM.read_bytes(),t.addr('CB_unk_9D303E'),72)
  slot=json.loads((t.OUT/'boss-ssz-render-source.json').read_text())['source_color_map']['121']
  def s16(v):return (v+32768)%65536-32768
  def draw(index,xy,initial,new,camera):

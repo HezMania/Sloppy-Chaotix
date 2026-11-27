@@ -10,6 +10,9 @@ PlayerBankSegment:
         bt PlayerBankCopied
         mov.l @r3+,r5
         mov.l @r3+,r6
+        cmp/pz r5
+        bt PlayerBankCopy
+        add r3,r5
 PlayerBankCopy:
         mov.l #PlayerBankTransfer,r0
         jmp @r0

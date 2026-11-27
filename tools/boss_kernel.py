@@ -79,6 +79,8 @@ BossPaletteDone:
 """
 def specialize(name,report):
  text=(ROOT/'32x/egg-kernel.asm').read_text()
+ # Egg's rendezvous belongs to its master pass; these banks use their own.
+ text=text.replace('EggOrderedCockpit: equ 1-EggSerializeVDP','EggOrderedCockpit: equ 0')
  text=text.replace('EggSplitY: equ 80','EggSplitY: equ 112')
  text=text.replace('        mov.l r4,@(48,r14)\n', '''        mov.l r4,@(48,r14)
         mov.l @(56,r2),r0
@@ -430,6 +432,7 @@ BossScaledTailSkip:
         bf BossScaledTailByte
 """+text[b:]
  if name=='cttz':
+  assert report['frame_ids'].get('55:23')==23,'Inline Work compounds require the original frame23/model23 mapping'
   # Destination alignment is fixed for the remaining row. Dispatch the two
   # common source phases once, then copy sixteen pixels per loop iteration.
   text=text.replace('        bt BossScaledLong\n','        bt BossScaledRowDispatch\n',1)
@@ -1098,7 +1101,12 @@ BossRawBodyDecodeNormal:
   text=text.replace('        mov.l r0,@(40,r14)\n        mov.l @(16,r14),r0','''        mov.l r0,@(40,r14)
         mov.w @(14,r1),r0
         cmp/eq #4,r0
+        bt BossRawDescriptor
+        cmp/eq #5,r0
         bf BossIndexedCheckMode
+        mov.l #$80000000,r3
+        or r3,r9
+BossRawDescriptor:
         mov #-2,r0
         mov.l r0,@(4,r14)
         bra BossIndexedDescriptorReady
@@ -1339,6 +1347,29 @@ BossMirrorAlignedLoad:
 BossMirrorLoaded:
         tst r0,r0''')
  if name=='cttz':
+  text=text.replace('''BossIndexedRegularRow:
+        mulu.w r1,r12
+        sts macl,r11
+        mov.l @(32,r14),r0
+        add r0,r11''','''BossIndexedRegularRow:
+        mov.l @(32,r14),r0
+        cmp/pz r0
+        bt BossRawContiguousRow
+        mov.l #$7FFFFFFF,r5
+        and r5,r0
+        mov r0,r11
+        mov r1,r0
+        shll r0
+        mov.w @(r0,r11),r0
+        extu.w r0,r0
+        add r0,r11
+        bra BossRawRowReady
+        nop
+BossRawContiguousRow:
+        mulu.w r1,r12
+        sts macl,r11
+        add r0,r11
+BossRawRowReady:''')
   text=text.replace('EggScaledNewRow:\n','''EggScaledNewRow:
         mov.l @(56,r14),r0
         mov.l #BossDirectWordEntry,r5
@@ -1352,6 +1383,9 @@ BossMirrorLoaded:
 BossDirectWordFallback:
 ''')
   text+='\n        include "32x/boss-word-direct.asm"\n'
+ if name in('bbz','cttz'):
+  if name=='bbz':assert all(report['frame_ids'].get(f'24:{i}')==i for i in range(23,27)),'Inline BBZ Work frames must retain models23..26'
+  text+='\n        include "32x/boss-compound-capture.asm"\n'
  if name=='cttz':
   # The prepared master enters only BossParallelDraw. Packet parsing,
   # palette updates and mesh projection are source-CPU responsibilities.
@@ -1370,7 +1404,7 @@ BossDirectWordFallback:
 def append_kernel(name,report):
  shared=(OUT/'sh2.lst').read_text()
  runtime=''
- for key,label,uncached in [('BossPaletteTargetAddress','BossPaletteTarget',True),('EggDecodePoseAddress','SSZDecodePose',False),('EggRingPhaseAddress','RingPhase',True),('EggCameraAddress','CameraOffset',True),('EggModelsAddress','ObjectModels',False),('EggObjectFrameAddress','ObjectFrame',True),('EggObjectCountAddress','ObjectFrameCount',True),('EggPackedFrameAddress','PackedFrame',True),('EggBucketsAddress','ObjectBucketHeads',True),('EggBucketsReadyAddress','ObjectBucketsReady',True)]:
+ for key,label,uncached in [('BossCaptureObjectsDoneAddress','CaptureObjectsDone',False),('ObjectCommitted','ObjectCommitted',False),('ObjectCommittedCount','ObjectCommittedCount',False),('ObjectFrame','ObjectFrame',False),('BossPaletteTargetAddress','BossPaletteTarget',True),('EggDecodePoseAddress','SSZDecodePose',False),('EggRingPhaseAddress','RingPhase',True),('EggCameraAddress','CameraOffset',True),('EggModelsAddress','ObjectModels',False),('EggObjectFrameAddress','ObjectFrame',True),('EggObjectCountAddress','ObjectFrameCount',True),('EggPackedFrameAddress','PackedFrame',True),('EggBucketsAddress','ObjectBucketHeads',True),('EggBucketNodesAddress','ObjectBucketNodes',True),('EggBucketsReadyAddress','ObjectBucketsReady',True)]:
   address=int(re.search(r'^([0-9A-F]+)[^\n]*\b'+label+':',shared,re.M)[1],16)+(0x20000000 if uncached else 0)
   runtime+=f'{key}: equ ${address:08X}\n'
  for key,label in [('BossParticlePoolAddress','StageMaskSpace'),('BossCacheFirstBaseAddress','SSZCacheFirstBase'),('BossCacheFirstBytesAddress','SSZCacheFirstBytes'),('BossCacheCapacityAddress','SSZCacheCapacity'),('BossCacheCountAddress','SSZCachedCount'),('BossCacheEndAddress','SSZCachedEnd'),('BossCacheFirstEndAddress','SSZCacheFirstEnd')]:
@@ -1380,6 +1414,7 @@ def append_kernel(name,report):
  runtime+=f'BossObjectWorkerStatusAddress: equ ${address:08X}\n'
  runtime+=f'BossKaiPacked: equ {int(name=="kai")}\nEggMasterMode: equ 0\nEggSerializeVDP: equ 0\n'
  runtime+=f'BossRowCodec: equ {int(name=="cttz")}\n'
+ runtime+=f'BossCaptureCatalogue: equ {int(name=="cttz")}\nBossCaptureBBZ: equ {int(name=="bbz")}\nBossCaptureDynamicParts: equ {10 if name=="bbz"else 7}\n'
  runtime+=f'BossPreparedDraw: equ {int(name in PREPARED_NAMES)}\n'
  runtime+=f'BossResidentCapacity: equ {72768 if name=="cttz" else 64576}\n'
  src=OUT/f'boss-{name}-kernel.asm';rt=OUT/f'boss-{name}-runtime.asm'
@@ -1497,6 +1532,23 @@ BossMasterJobsDone:
    struct.pack_into('>I',bank,offset+label('BossSharedSineOffset',i),base+sine)
    struct.pack_into('>I',bank,offset+label('BossSharedMeshOffset',i),base+mesh)
   report.update(shared_sine_offset=sine,shared_mesh_offset=mesh)
+  catalog=len(bank);bank.extend((OUT/'boss-cttz-compounds.bin').read_bytes())
+  struct.pack_into('>I',bank,kernels[0][0]+label('BossCompoundCatalogAddress'),base+catalog)
+  report.update(compound_catalog_offset=catalog,compound_catalog_bytes=(OUT/'boss-cttz-compounds.bin').stat().st_size,capture_compound_offset=kernels[0][0]+label('BossCaptureCompounds'))
+ if name in('bbz','cttz'):
+  if name=='bbz':
+   assert all(report['frame_ids'].get(f'24:{i}')==i for i in (0,2,4,6,8)), 'BBZ static suffix models must retain source frame identity'
+   retail=(ROOT.parent/'chaotix-master/out/chaotix.32x').read_bytes()
+   suffix=retail[0x8b3464-0x880000:0x8b3464-0x880000+32]
+   long_list=retail[0x9d21b4-0x700000:0x9d21b4-0x700000+40]
+   expected=bytes([0,0,8,1,0,0,6,1,0,0,4,1,0,0,2,1,0,0,2,0,0,0,4,0,0,0,6,0,0,0,8,128,0,0,2,0,0,0,2,1,0,0,4,0,0,0,4,1,0,0,6,0,0,0,6,1,0,0,8,0,0,0,8,1,0,0,0,0,0,0,0,129])
+   assert suffix+long_list==expected, 'BBZ retail static lists changed'
+   base=int(re.search(r'^([0-9A-F]+)[^\n]*\bBGTexture:',shared,re.M)[1],16)
+   catalog=len(bank);bank.extend(suffix+long_list)
+   struct.pack_into('>I',bank,kernels[0][0]+label('BossCompoundCatalogAddress'),base+catalog)
+   report.update(compound_catalog_offset=catalog,compound_catalog_bytes=72,compound_static_ids=dict(suffix=list(range(8)),pair=8,long_list=9),compound_source_addresses=['0x8b3464','0x9d21b4','0x9d21d4'])
+  struct.pack_into('>I',bank,64,kernels[0][0]+label('BossCaptureCompounds'))
+  report['capture_compound_offset']=kernels[0][0]+label('BossCaptureCompounds')
  bank.extend(bytes(-len(bank)%4))
  color_map=len(bank);bank.extend(bytes(report['source_color_map'][str(i)]for i in range(256)))
  blank=len(bank);bank.extend(bytes(1024));bank.extend(bytes(-len(bank)%4));used=len(bank)
@@ -1506,3 +1558,6 @@ BossMasterJobsDone:
  (OUT/f'boss-{name}-object-bank-packed.bin').write_bytes(bank);bank.extend(bytes(capacity-used));(OUT/f'boss-{name}-object-bank.bin').write_bytes(bank)
  report.update(bank_bytes=used,kernel_offsets=[k[0]for k in kernels],kernel_bytes=[len(k[1])for k in kernels],decoded_cache_bytes=22016+capacity-used,normal_first_cache_bytes=22016,palette_shadow_bytes=512,rotation_cache_bytes=6144,palette_states=1)
  (OUT/f'boss-{name}-render-source.json').write_text(json.dumps(report,indent=2)+'\n');return report
+
+
+

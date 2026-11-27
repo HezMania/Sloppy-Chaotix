@@ -8,9 +8,13 @@ alongside every GPU event rather than treated as a performance pass.
 import hashlib,json,os,re,struct,subprocess,sys
 from pathlib import Path
 import test_sound as em
-from test_32x_sonic import address
+from test_32x_sonic import address,physical_rom_offset,diagnostic_rom_address
 from test_ring_loss import RenderState
 from test_level_entry import request_stage
+def sh2_rom_base():
+    return physical_rom_offset(address('Mars_SH2Program'))
+
+
 ROOT=Path(__file__).resolve().parents[1]
 
 def assemble(stem,source):
@@ -103,18 +107,19 @@ DiagKeepPrevious:
     code,text=assemble(stem,' org $0603F400\n'+equates+'\n'.join(blocks)+log)
     assert len(code)<0x700,len(code)
     image=bytearray(image)
-    image[0xa0000+0x3f200:0xa0000+0x3f400]=b'\xff'*512
-    image[0xa0000+0x3f400:0xa0000+0x3f400+len(code)]=code
+    image[sh2_rom_base()+0x3f200:sh2_rom_base()+0x3f400]=b'\xff'*512
+    image[sh2_rom_base()+0x3f400:sh2_rom_base()+0x3f400+len(code)]=code
     for start,_ in ranges:
         target=int(re.search(r'^([0-9A-F]+)[^\n]*\bD_'+start+'_'+start+':',text,re.M)[1],16)
         jump,_=assemble(stem.with_name(stem.name+'-'+start),f' org ${label(start):X}\n mov.l #${target:X},r0\n jmp @r0\n nop\n lits\n')
         assert len(jump)<=16
-        off=0xa0000+label(start)-0x06000000;image[off:off+len(jump)]=jump
+        off=sh2_rom_base()+label(start)-0x06000000;image[off:off+len(jump)]=jump
     struct.pack_into('>I',image,0x3dc,(0x3f400+len(code)+3)&~3)
     struct.pack_into('>H',image,0x18e,sum(struct.unpack('>'+str((len(image)-512)//2)+'H',image[512:]))&65535)
     return bytes(image)
 
 def native_instrument(image):
+    assert not 0x880000<=address('Mars_VBlank')<0x900000, 'Legacy serialized native stamper uses retired ARM-call patterns; use probe_boss_gpu_post_run for mapped RV0 diagnostics'
     image=bytearray(image);base=0x95000;assert image[base:base+2048]==b'\xff'*2048
     def stamp(off):return f''' move.w sr,-(sp)
  move.w d0,-(sp)

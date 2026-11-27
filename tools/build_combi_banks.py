@@ -94,6 +94,9 @@ def build():
  wo=add('CloneWater',wet);po=add('CloneWaterPointer',bytes(4));lists['Knuckles'][1].append((lab('PlayerWaterPlans'),'CloneWaterPointer',po,1))
  add('CloneFrameIDs',frameids);add('CloneGaitPhase',phases)
  text='        cnop 0,4\nCombiBankData: incbin "32x/generated/combi-bank.bin"\n        even\n'
+ # This metadata can live in the 68000 fixed RV0 window. SH2 copy sources
+ # and pointers stored in SDRAM must use physical cartridge offsets.
+ text+=' if CombiBankData>=$880000\nCombiBankPhysical: equ CombiBankData-$880000\n else\nCombiBankPhysical: equ CombiBankData\n endc\n'
  text+=''.join(f'Combi_{n}: equ CombiBankData+{o}\n'for n,o in defs)
  text+='CombiWaterPointerFix: equ CombiBankData+'+str(po)+'\n'
  # Pointer data needs assembler relocation; omit the four-byte placeholder at use.
@@ -101,10 +104,16 @@ def build():
   text+=f'Combi{name}BankList:\n'
   for dest,src,count in directs:text+=f' dc.l ${dest:08X},${src:08X},{count}\n'
   for dest,n,off,count in ownedrows:
-   src='CombiWaterPointerValue'if n=='CloneWaterPointer'else f'CombiBankData+{off}+$02000000'
-   text+=f' dc.l ${dest:08X},{src},{count}\n'if n!='CloneWaterPointer'else f' dc.l ${dest:08X},CombiWaterPointerValue+$02000000,{count}\n'
+   src=f'CombiBankPhysical+{off}+$02000000'
+   if n=='CloneWaterPointer':
+    text+=' if CombiBankData>=$880000\n'
+    text+=f' dc.l ${dest:08X},CombiWaterPointerValue-$880000+$02000000,{count}\n'
+    text+=' else\n'
+    text+=f' dc.l ${dest:08X},CombiWaterPointerValue+$02000000,{count}\n'
+    text+=' endc\n'
+   else:text+=f' dc.l ${dest:08X},{src},{count}\n'
   text+=' dc.l 0,0,0\n'
- text+='CombiWaterPointerValue: dc.l Combi_CloneWater+$02000000\n'
+ text+='CombiWaterPointerValue: dc.l CombiBankPhysical+'+str(wo)+'+$02000000\n'
  (OUT/'combi-bank.bin').write_bytes(data);(OUT/'combi-bank.asm').write_text(text)
  (OUT/'combi-bank.json').write_text(json.dumps(dict(cache_bytes=at,cache_sizes=sizes,frame_ids=ids,pixel_bytes=pixels,metadata_bytes=len(data),palette_remap=remap),indent=2))
  print('Combi secondary Sonic:',at,'cache bytes;',len(data),'ROM metadata bytes')

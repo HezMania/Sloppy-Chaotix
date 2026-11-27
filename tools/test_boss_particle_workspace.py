@@ -4,6 +4,7 @@ Freezes source AI and submits one real mode5 sprite through CB_Queue. This is a
 resource/state check; presentation timing is covered by the strict live tests.
 """
 import hashlib,json,os,re,struct,subprocess,sys,traceback
+from functools import lru_cache
 from pathlib import Path
 import test_egg_barrier as t
 from test_ring_loss import RenderState
@@ -14,14 +15,20 @@ ROOT=t.ROOT
 def main():
     name=os.environ.get('BOSS_PARTICLE_ENCOUNTER','ssz')
     encounter,stage,default_pose={'bbz':(2,0x204,'24:0'),'ssz':(3,0x304,'86:0'),'aa':(4,0x404,'54:0'),'cttz':(5,0x604,'55:0'),'final':(6,0x800,'75:0')}[name]
-    report=json.loads((ROOT/f'32x/generated/boss-{name}-render-source.json').read_text())
+    symbols=Path(os.environ.get('BOSS_PARTICLE_SYMBOLS',str(t.ROM.with_suffix(''))+'-symbols'))
+    report_path=symbols/f'boss-{name}-render-source.json'
+    if not report_path.exists():report_path=ROOT/f'32x/generated/boss-{name}-render-source.json'
+    report=json.loads(report_path.read_text())
     pose=os.environ.get('BOSS_PARTICLE_POSE',default_pose)
-    bank=(ROOT/f'32x/generated/boss-{name}-object-bank-packed.bin').read_bytes()
+    image=t.ROM.read_bytes();bank_at=t.addr('CB_Bank_'+name)
+    bank_size=struct.unpack_from('>I',image,bank_at+28)[0]
+    bank=image[bank_at:bank_at+bank_size]
     candidate=bytearray(t.ROM.read_bytes())
     struct.pack_into('>HI',candidate,t.addr('CB_Actor'),0x4ef9,0xffffa300)
     alias=re.search(r'^([0-9A-F]{8})[^\n]*\bCB_SSZPanelActor:',t.LIST.read_text(),re.M)
     if alias:struct.pack_into('>HI',candidate,int(alias[1],16),0x4ef9,0xffffa300)
     shared=Path(os.environ['ENGINE_TEST_SH2_LISTING']).read_text()
+    @lru_cache(None)
     def shlabel(name):
         return int(re.search(r'^([0-9A-F]+)[^\n]*\b'+name+':',shared,re.M)[1],16)
     discard=0xa0000+shlabel('FrameStillCurrent')-0x06000000
@@ -61,7 +68,9 @@ done: movem.l (sp)+,d0-d7/a0-a6
     presentation=RenderState(c)
     base=shlabel('BGTexture')-0x06000000
     workspace=struct.unpack_from('>I',bank,44)[0]+base
-    private=(ROOT/f'32x/generated/boss-{name}-kernel-0.lst').read_text()
+    private_path=symbols/f'boss-{name}-kernel-0.lst'
+    if not private_path.exists():private_path=ROOT/f'32x/generated/boss-{name}-kernel-0.lst'
+    private=private_path.read_text()
     scale=int(re.search(r'^([0-9A-F]+)[^\n]*\bEggScaled:',private,re.M)[1],16)+report['kernel_offsets'][0]
     def snapshot():
         presentation.sample();raw=presentation.buffer.raw;pos=12
@@ -75,6 +84,16 @@ done: movem.l (sp)+,d0-d7/a0-a6
     def checkcode(ram):
         if shadow_reference is not None:assert ram[shadow_at:shadow_at+512]==shadow_reference,'Particle/cache allocation overwrote the frame CLUT shadow'
         assert ram[base+scale:base+scale+64]==bank[scale:scale+64],'Particle owner overwrote sampler code'
+        owned=bool(struct.unpack_from('>I',ram,workspace+68)[0])
+        first=5632 if owned else report.get('normal_first_cache_bytes',22528)
+        pool=shlabel('StageMaskSpace')
+        expected_base=pool+16384 if owned else pool
+        actual=lambda n:struct.unpack_from('>I',ram,shlabel(n)-0x06000000)[0]
+        assert actual('SSZCacheFirstBytes')==first,'Particle prefix ownership differs'
+        assert actual('SSZCacheFirstBase')&0x1fffffff==expected_base,'Particle prefix base overlaps pool/shadow'
+        capacity=(72768 if name=='cttz' else 64576)-report['bank_bytes']+first
+        assert actual('SSZCacheCapacity')==capacity,'Particle tail capacity differs from actual bank ownership'
+        assert actual('SSZCachedEnd')<=capacity and actual('SSZCacheFirstEnd')<=first,'Cache cursor left its owned spans'
     birth_proof=os.environ.get('BOSS_PARTICLE_BIRTH_PROOF')=='1';birth_checks=0;birth_rng=Random(0)
     def expected_births(flip):
         source=json.loads((ROOT/f'exports/Chaotix Bosses/{name}-sprites.json').read_text())

@@ -8,6 +8,12 @@ World_BGLastX equ v_world_scrollstate+66
 World_BGValid equ v_world_scrollstate+68
 World_BGRestoreRows equ v_world_scrollstate+70
 World_BGNoShadow equ v_world_scrollstate+72
+; Native raster reuse keys live in the existing scenery-owned 128-byte block.
+World_RasterValid equ v_world_scrollstate+74
+World_RasterCamera equ v_world_scrollstate+76
+World_RasterAuto equ v_world_scrollstate+78
+World_RasterSource equ v_world_scrollstate+80
+World_RasterPartial equ v_world_scrollstate+84
 World_GetMusic:
  jmp (World_MusicChoice).l
 World_GetScenery:
@@ -290,6 +296,33 @@ World_PaletteCycle:
  rts
 @zones: dc.w $180,$4C0,$900,$1010,$FFFF
 World_FillRaster:
+ ; Camera motion advances the parallax accumulators; only accumulator40
+ ; advances independently, at quarter-pixel speed. Only retail Raster13
+ ; references40: Raster14/15/16 need no refresh for that unused clock.
+ ; Reuse the exact previous table
+ ; while all integer inputs match. Fractional clocks continue above, and
+ ; palette animation is independent. Initialization clears these keys.
+ tst.b (World_RasterValid).w
+ beq.s @rebuild
+ cmpa.l (World_RasterSource).w,a0
+ bne.s @rebuild
+ move.w (v_screenposx).w,d0
+ cmp.w (World_RasterCamera).w,d0
+ bne.s @rebuild
+ cmpa.l #World_Raster13,a0
+ bne.s @sameAuto
+ move.w 40(a3),d0
+ cmp.w (World_RasterAuto).w,d0
+ bne.s @rebuild
+@sameAuto:
+ cmp.w (World_RasterPartial).w,d3
+ beq.w @done
+@rebuild:
+ st (World_RasterValid).w
+ move.l a0,(World_RasterSource).w
+ move.w (v_screenposx).w,(World_RasterCamera).w
+ move.w 40(a3),(World_RasterAuto).w
+ move.w d3,(World_RasterPartial).w
  lea (v_hscrolltablebuffer).w,a1
  move.w (v_screenposx).w,d0
  neg.w d0
@@ -325,31 +358,24 @@ World_FillRaster:
  move.b (a2)+,d2
  move.w (a3,d2.w),d0
  move.l d0,(a1)+
- moveq #0,d2
  move.b (a2)+,d2
  move.w (a3,d2.w),d0
  move.l d0,(a1)+
- moveq #0,d2
  move.b (a2)+,d2
  move.w (a3,d2.w),d0
  move.l d0,(a1)+
- moveq #0,d2
  move.b (a2)+,d2
  move.w (a3,d2.w),d0
  move.l d0,(a1)+
- moveq #0,d2
  move.b (a2)+,d2
  move.w (a3,d2.w),d0
  move.l d0,(a1)+
- moveq #0,d2
  move.b (a2)+,d2
  move.w (a3,d2.w),d0
  move.l d0,(a1)+
- moveq #0,d2
  move.b (a2)+,d2
  move.w (a3,d2.w),d0
  move.l d0,(a1)+
- moveq #0,d2
  move.b (a2)+,d2
  move.w (a3,d2.w),d0
  move.l d0,(a1)+
@@ -376,8 +402,8 @@ World_FillRaster:
  add.w d3,d2
  lea (World_RasterFine).l,a2
  adda.w d2,a2
-@fineRow:
  moveq #0,d2
+@fineRow:
  move.b (a2)+,d2
  move.w (a3,d2.w),d0
  move.l d0,(a1)+
@@ -387,14 +413,24 @@ World_FillRaster:
 
 
 World_ApplyPalette:
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         move.w (a0)+,d6
         subq.w #1,d6
-        bmi.s @done
+        bmi.w @done
         lea (v_pal_dry).w,a1
         lea (v_pal_buffer).w,a3
 @color:
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         move.w (a0)+,d3
         movea.l (a0)+,a2
+        if Hybrid32X
+        jsr (Mars_UnmapA0).l
+        jsr (Mars_MapA2).l
+        endc
         moveq #0,d0
         moveq #0,d1
         move.b 1(a3),d0

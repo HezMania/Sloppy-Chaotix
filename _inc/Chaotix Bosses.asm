@@ -292,6 +292,9 @@ CB_WriteSourceBlock:
  move.w d1,d2
  lsr.w #7,d2
  add.w d2,d2
+ if Hybrid32X
+ jsr (Mars_MapA1).l
+ endc
  move.w (a1,d2.w),d2
  bmi.s @done
  lsl.w #7,d2
@@ -301,6 +304,9 @@ CB_WriteSourceBlock:
  move.w d7,d4
  andi.w #$3FF,d4
  add.w d4,d4
+ if Hybrid32X
+ jsr (Mars_MapA2).l
+ endc
  move.w (a2,d4.w),d4
  bmi.s @done
  move.w d7,d5
@@ -346,6 +352,29 @@ CB_SyncCamera:
  move.w (v_limittop2).w,(CB_CameraProxy+$E).w
  rts
 CB_CommitCamera:
+ cmpi.b #6,(v_egg_encounter).w
+ bne.s @ordinaryCamera
+ ; Retail's selector camera actor publishes an absolute Y in field32
+ ; while flag3F bit2 owns the pan. Native grounded tracking never consumes
+ ; that retail field, so bounds alone do not move it until a player jumps.
+ move.w (CB_CameraProxy+$10).w,d0
+ btst #2,(CB_CameraProxy+$3F).w
+ beq.s @selectorClamp
+ move.w (CB_CameraProxy+$32).w,d0
+@selectorClamp:
+ cmp.w (CB_CameraProxy+$E).w,d0
+ bge.s @selectorBottom
+ move.w (CB_CameraProxy+$E).w,d0
+@selectorBottom:
+ cmp.w (CB_CameraProxy+$C).w,d0
+ ble.s @selectorYReady
+ move.w (CB_CameraProxy+$C).w,d0
+@selectorYReady:
+ move.w d0,(CB_CameraProxy+$10).w
+ ; DeformLayers must observe old -> source camera coordinates itself so
+ ; normal frontier-row flags refresh the plane on both directions of a pan.
+ bra.s @limits
+@ordinaryCamera:
  cmpi.b #7,(v_egg_encounter).w
  beq.s @limits
  move.w (CB_CameraProxy).w,(v_screenposx).w
@@ -417,6 +446,14 @@ CB_SyncPlayers:
  clr.b (CB_LinkFlags).w
  tst.l (v_tails).w
  beq.s @primary
+ ; BBZ's claw must retreat empty while a follower is dying. The native
+ ; death object remains allocated until its removal; it is not a prize.
+ ; Hurt/recovering followers retain the original link and capture behavior.
+ cmpi.b #2,(v_egg_encounter).w
+ bne.s @partnerAvailable
+ cmpi.b #6,(v_tails+obRoutine).w
+ bhs.s @primary
+@partnerAvailable:
  bset #0,(CB_LinkFlags).w
 @primary:
  lea (CB_PlayerProxy).w,a0

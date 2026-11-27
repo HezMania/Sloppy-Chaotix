@@ -3,56 +3,56 @@ ClonePaletteProfileTable:
  dc.l 0
  dc.l 0
  dc.l 0
- dc.l $000C725C
- dc.l $000C72B4
- dc.l $000C730C
- dc.l $000C7364
+ dc.l $000C7330
+ dc.l $000C7388
+ dc.l $000C73E0
+ dc.l $000C7438
  dc.l 0
  dc.l 0
  dc.l 0
  dc.l 0
- dc.l $000C73BC
- dc.l $000C7414
- dc.l $000C746C
- dc.l $000C74C4
+ dc.l $000C7490
+ dc.l $000C74E8
+ dc.l $000C7540
+ dc.l $000C7598
  dc.l 0
  dc.l 0
  dc.l 0
  dc.l 0
- dc.l $000C751C
- dc.l $000C7574
- dc.l $000C75CC
- dc.l $000C7624
+ dc.l $000C75F0
+ dc.l $000C7648
+ dc.l $000C76A0
+ dc.l $000C76F8
  dc.l 0
- dc.l $000C767C
- dc.l $000C76D4
- dc.l $000C772C
- dc.l $000B1390
- dc.l $000C6784
- dc.l $000C6800
- dc.l $000C687C
- dc.l $000C7784
- dc.l $000C77DC
- dc.l $000C7834
- dc.l $000C788C
- dc.l $000C68F8
- dc.l $000C6974
- dc.l $000C69F0
- dc.l $000C6A6C
- dc.l $000C78E4
- dc.l $000C793C
- dc.l $000C7994
- dc.l $000C79EC
- dc.l $000C6AE8
- dc.l $000C6B64
- dc.l $000C6BE0
- dc.l $000C6C5C
- dc.l $000C7A44
- dc.l $000C7A9C
- dc.l $000C7AF4
- dc.l $000C7B4C
- dc.l $000C6CD8
- dc.l $000C6D54
- dc.l $000C6DD0
- dc.l $000C6E4C
- dc.l $000C7BA4
+ dc.l $000C7750
+ dc.l $000C77A8
+ dc.l $000C7800
+ dc.l $000C6850
+ dc.l $000C68CC
+ dc.l $000C6948
+ dc.l $000C69C4
+ dc.l $000C7858
+ dc.l $000C78B0
+ dc.l $000C7908
+ dc.l $000C7960
+ dc.l $000C6A40
+ dc.l $000C6ABC
+ dc.l $000C6B38
+ dc.l $000C6BB4
+ dc.l $000C79B8
+ dc.l $000C7A10
+ dc.l $000C7A68
+ dc.l $000C7AC0
+ dc.l $000C6C30
+ dc.l $000C6CAC
+ dc.l $000C6D28
+ dc.l $000C6DA4
+ dc.l $000C7B18
+ dc.l $000C7B70
+ dc.l $000C7BC8
+ dc.l $000C7C20
+ dc.l $000C6E20
+ dc.l $000C6E9C
+ dc.l $000C6F18
+ dc.l $000C6F94
+ dc.l $000C7C78

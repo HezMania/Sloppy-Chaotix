@@ -427,6 +427,12 @@ v_mars_objectfail: equ $FFFFF59C
 v_mars_publishcount: equ $FFFFF59E
 
 v_mars_stagesent: equ $FFFFF5B0 ; last acknowledged zone/act plus one
+; Super state is outside actor records; the renderer-channel identity survives swaps.
+v_super_active: equ $FFFFF7F4 ; 0 off, channel+1 otherwise
+v_super_drain: equ $FFFFF7F6
+v_super_transform: equ $FFFFF7F8
+v_super_age: equ $FFFFF7FA
+v_super_fault: equ $FFFFF7FC
 
 v_bbz_redraw: equ $FFFFF5B6 ; foreground blocks remaining in a scenery exchange
 v_bbz_redraw_camera: equ $FFFFF5B8 ; camera X.l/Y.l for the queued exchange

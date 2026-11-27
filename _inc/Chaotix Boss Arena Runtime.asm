@@ -60,6 +60,9 @@ CB_LoadNativeArena:
  lea (v_lvllayout).w,a1
  jsr (KosDec).l
  movea.l 24(a6),a0
+ if Hybrid32X
+ jsr (Mars_MapA0).l
+ endc
  lea (v_pal_dry_dup).w,a1
  moveq #31,d0
 @palette: move.l (a0)+,(a1)+

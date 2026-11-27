@@ -40,7 +40,7 @@ def sample():
  if safe is not None:r['coherent']+=1;r['submitted_both']+=int(safe)
  r['hud_active']+=int(bool(core.word(0xf58e)&16))
  if shlabels is None:
-  ls=(ROOT/'32x/generated/sh2.lst').read_text();shlabels={n:int(re.search(r'^([0-9A-F]+)[^\n]*\b'+n+':',ls,re.M)[1],16)&0x3ffff for n in('PackedFrame','TailsCommands','Command','DrawTarget')}
+  ls=Path(os.environ.get('ENGINE_TEST_SH2_LISTING',ROOT/'32x/generated/sh2.lst')).read_text();shlabels={n:int(re.search(r'^([0-9A-F]+)[^\n]*\b'+n+':',ls,re.M)[1],16)&0x3ffff for n in('PackedFrame','TailsCommands','Command','DrawTarget')}
  raw=meter.buffer.raw;at=12
  while at+5<len(raw):
   k,n=struct.unpack_from('<BI',raw,at);at+=5
@@ -79,7 +79,8 @@ def movement():
  core.buttons.clear();end()
  base.enter_stage(core,0x600)
  for role in range(2):
-  core.word(0xf700,1976);core.word(0xf704,739);base.seed_grounded_spawn(core,2136,835);core.run(30)
+  core.word(0xf700,1976);core.word(0xf704,739);base.seed_grounded_spawn(core,2136,835)
+  core.word(0xf500,6);core.byte(0xd4a5,2);core.word(0xd4b0,2160);core.word(0xd4b4,835);core.word(0xd4d4,0);core.run(30)
   if role:
    before_tag=core.byte(0xd02c)
    core.word(0xf500,6);core.buttons={1};core.run(2);core.buttons.clear();core.run(3)

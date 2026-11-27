@@ -38,6 +38,9 @@ LoadLevelChunks128:
 @legacy:
         lea (v_128x128).l,a1
         move.w #($8000/4)-1,d0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 @copy:
 		move.l (a0)+,(a1)+
 		dbf d0,@copy

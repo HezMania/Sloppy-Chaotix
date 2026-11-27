@@ -1,4 +1,4 @@
-; Diagnostic custom3/5/7 main-owned producers. Physical IRQ count is the only
+; Diagnostic boss1..7 main-owned producers; all producer adapters are closed. Physical IRQ count is the only
 ; credit source. All fields are live-boss-only and require absolute-long.
 BPN_CreditConsumed equ $FF7D20
 BPN_CreditReserved equ $FF7D24
@@ -20,14 +20,15 @@ BPN_MainCaptureEnabled:
  bne.s @done
  tst.w (f_pause).w
  bne.s @done
- cmpi.b #3,(v_egg_encounter).w
- beq.s @done
- cmpi.b #5,(v_egg_encounter).w
- beq.s @done
+ cmpi.b #1,(v_egg_encounter).w
+ blo.s @done
  cmpi.b #7,(v_egg_encounter).w
+ bhi.s @done
+ cmp.w d0,d0 ; Z=1 for the explicitly owned seven boss scenes; preserve GPRs.
 @done:rts
 
 BPN_ResetUpdateCredits:
+ jsr (CB_BBZInvalidateHScrollKeys).l
  move.w sr,-(sp)
  movem.l d0/a0,-(sp)
  lea (BPN_CreditConsumed).l,a0
@@ -110,3 +111,11 @@ BPN_AcceptUpdateCredit:
  include "32x/boss-fifo-owner68k.asm"
 
  include "32x/boss-fifo-native.asm"
+
+ include "32x/boss-cttz-dynamic68k.asm"
+
+ include "32x/boss-bbz-dynamic68k.asm"
+
+ include "32x/boss-bbz-hscroll-reset68k.asm"
+
+        include "32x/boss-bbz-hscroll-dma68k.asm"

@@ -1,6 +1,21 @@
 ; The slave draws common objects. All cross-CPU state uses uncached aliases.
 CaptureObjects:
         mov.l r2,@-r15
+        mov.l #$20000000+ObjectArtBank,r0
+        mov.l @r0,r0
+        cmp/eq #13,r0
+        bt CaptureObjectsBoss
+        cmp/eq #10,r0
+        bf CaptureObjectsOrdinary
+CaptureObjectsBoss:
+        mov.l #BGTexture,r0
+        add #64,r0
+        mov.l @r0,r1
+        mov.l #BGTexture,r0
+        add r0,r1
+        jmp @r1
+        nop
+CaptureObjectsOrdinary:
         mov.l #$20000000+ObjectCommittedCount,r1
         mov.l @r1,r4
         mov.l #$20000000+ObjectFrame,r2
@@ -142,9 +157,17 @@ ObjectStartPass:
         bt ObjectPriorityDone
 ObjectNext:
         mov.l @(52,r6),r1
-        mov.l @(4,r1),r0
+        add #-1,r1
+        shll2 r1
+        mov.l #$20000000+ObjectBucketNodes,r0
+        add r0,r1
+        mov.w @(2,r1),r0
+        extu.w r0,r0
         mov.l r0,@(52,r6)
-        mov.l @r1,r1
+        mov.w @r1,r1
+        extu.w r1,r1
+        mov.l #$20000000+ObjectFrame,r0
+        add r0,r1
         mov.w @(4,r1),r0
         mov.w #$C000,r2
         and r0,r2

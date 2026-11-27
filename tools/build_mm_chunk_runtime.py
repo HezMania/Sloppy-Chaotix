@@ -39,5 +39,8 @@ def prepare(root):
   report['variants'][stem]=dict(old_to_runtime=mapping,collision_chunks=len(c['solid']),decorative_chunks=len(c['needed']-c['solid']),highest_runtime_id=max(mapping.values()))
  report['ring_height_offsets_cached']=all(max(c['mapping'].values())<200 for c in cases.values())
  (root/'levels/mm-runtime-chunks.json').write_text(json.dumps(report,indent=2)+'\n')
- (root/'_inc/MM Collision Flags.asm').write_text('; Generated runtime chunk classification; Full editor IDs are unchanged.\nMM_ChunkTopClassified: equ '+str(int(eligible))+'\nMM_RingHeightOffsetsCached: equ '+str(int(report['ring_height_offsets_cached']))+'\n')
+ egg=report['variants']['MM5-MD'];egg_first=egg['decorative_chunks'];egg_count=egg['collision_chunks']
+ egg_end=egg_first+egg_count if eligible else max(cases['MM5-MD']['mapping'].values())+1
+ assert egg_end<=120,('Egg collision chunks overlap Mode2 slots atFF3C00',egg_end)
+ (root/'_inc/MM Collision Flags.asm').write_text('; Generated runtime chunk classification; Full editor IDs are unchanged.\nMM_ChunkTopClassified: equ '+str(int(eligible))+'\nMM_RingHeightOffsetsCached: equ '+str(int(report['ring_height_offsets_cached']))+'\n'+f'; Egg-only collision copies occupy chunks{egg_first}..{egg_first+egg_count-1}; Mode2 starts at120.\nMM_EggCollisionFirst: equ {egg_first}\nMM_EggCollisionCount: equ {egg_count}\nMM_EggCollisionOffset: equ {128-egg_first}\n')
  return cases

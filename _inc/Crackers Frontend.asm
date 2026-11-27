@@ -1,7 +1,7 @@
 ; Crackers front end adapted to the engine's interrupts and S3K sound driver.
 ; Animation/decompression routines are kept separately with their source labels.
 ; Enable only after all six additional encounters have linked controllers and banks.
-CB_MenuEnabled: equ 0
+CB_MenuEnabled: equ 1
 CB_MenuLast: equ 36+6*CB_MenuEnabled
 
 cs_state: equ $FFFFA800

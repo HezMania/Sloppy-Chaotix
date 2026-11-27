@@ -41,6 +41,9 @@ CTTZ_LoadArtImpl:
         lea (CTTZ_NightArtPatches).l,a0
         movea.l (a0,d0.w),a0
         lea (vdp_data_port).l,a1
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 @nightTile:
         moveq #0,d0
         move.w (a0)+,d0
@@ -74,6 +77,9 @@ CTTZ_UnpackChunks:
         lea (CTTZ_NightChunkPatches).l,a0
         movea.l (a0,d0.w),a0
         lea (v_128x128).l,a1
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 @patch:
         move.w (a0)+,d0
         cmpi.w #$FFFF,d0

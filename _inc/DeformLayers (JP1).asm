@@ -241,6 +241,13 @@ ScrollHoriz:
 
 
 MoveScreenHoriz:
+        cmpi.b #6,(v_egg_encounter).w
+        bne.s @nativeTrack
+        tst.w (CB_Work).w
+        beq.s @nativeTrack
+        move.w (CB_CameraProxy).w,d0
+        bra.w SH_SetScreen
+@nativeTrack:
         jsr (PlayerCameraX).l
 		sub.w	(v_screenposx).w,d0 ; Sonic's distance from left edge of screen
 		subi.w	#144,d0		; is distance less than 144px?
@@ -297,6 +304,14 @@ loc_6610:
 
 
 ScrollVertical:
+        cmpi.b #6,(v_egg_encounter).w
+        bne.s @nativeTrack
+        tst.w (CB_Work).w
+        beq.s @nativeTrack
+        moveq #0,d1
+        move.w (CB_CameraProxy+$10).w,d1
+        bra.w loc_6724
+@nativeTrack:
 		moveq	#0,d1
 		move.w	(v_player+obY).w,d0
 		sub.w	(v_screenposy).w,d0 ; Sonic's distance from top of screen

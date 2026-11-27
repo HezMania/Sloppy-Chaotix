@@ -28,6 +28,7 @@ World_CombiUpdate:
  bhi.w Combi_Display
  btst #1,(v_player+obStatus).w
  bne.w Combi_Display
+ jsr (Super_Revert).l
  jsr (Combi_ResolveLeader).l
  move.b d0,(World_CombiLeader).w
  lea (v_player).w,a1
@@ -137,8 +138,12 @@ World_CombiChoose:
  move.w #Combi_PrizeEnd,obX(a0)
  move.w #-4,(World_CombiVelocity).w
 @slot:
+ ; DIVU consumes the full longword. Camera/scroll helpers may leave upper
+ ; words populated; a word-only coordinate load must not inherit them.
+ moveq #0,d0
  move.w obX(a0),d0
  subi.w #Combi_PrizeStart,d0
+ moveq #0,d1
  move.w d0,d1
  addi.w #Combi_PrizeStep/2,d0
  divu.w #Combi_PrizeStep,d0
@@ -485,6 +490,7 @@ Combi_LoadSecondaryArt:
  lea CombiKnucklesBankList(pc),a0
 @send:
  move.l a0,d0
+ jsr (Mars_PhysicalD0).l
  addi.l #$02000000,d0
  move.l d0,($A15120).l
  clr.w ($A1512A).l
@@ -496,6 +502,11 @@ Combi_LoadSecondaryArt:
  dbf d3,@wait
 @done:rts
 Combi_PackClonePose:
+ jsr (Super_IsActor).l
+ tst.b d0
+ beq.s @ordinary
+ jmp (Super_PackClonePose).l
+@ordinary:
  moveq #0,d0
  btst #2,d3
  beq.s @priorityReady
@@ -921,6 +932,7 @@ Combi_LoadPalette:
  lea ClonePaletteProfileTable(pc),a0
  move.l (a0,d1.w),d0
  beq.s @done
+ jsr (Mars_PhysicalD0).l
  addi.l #$02000000,d0
  move.w #1,($A15128).l
  move.l d0,($A15120).l

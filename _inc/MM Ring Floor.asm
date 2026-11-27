@@ -119,7 +119,7 @@ MM_RingHeight:
         move.w -4(a3),d0
         lsl.w #7,d0
         cmp.w d0,d2
-        bhs.s MM_RingHeightBlank
+        bhs.w MM_RingHeightBlank
 MM_RingHeightX:
         move.w d3,d0
         lsr.w #7,d0
@@ -128,7 +128,7 @@ MM_RingHeightX:
         andi.w #$FF,d0
 MM_RingHeightWidth:
         cmp.w -8(a3),d0
-        bhs.s MM_RingHeightBlank
+        bhs.w MM_RingHeightBlank
         move.w d2,d4
         lsr.w #5,d4
         andi.w #$7C,d4
@@ -140,6 +140,12 @@ MM_RingHeightWidth:
         else
         beq.s MM_RingHeightBlank
         endc
+        cmpi.b #1,(v_egg_encounter).w
+        bne.s MM_RingHeightNormalChunk
+        exg d1,d4
+        bsr.w MM_EggCollisionChunk
+        exg d1,d4
+MM_RingHeightNormalChunk:
         lsl.w #7,d4
         move.w d4,d5
 MM_RingHeightBlock:
@@ -183,3 +189,4 @@ MM_RingHeightDone:
 MM_RingHeightBlank:
         moveq #0,d0
         rts
+

@@ -13,6 +13,13 @@ PlayerBankRefresh:
         ; Reinitialize the resident level bank once at this transition so its
         ; palette program and hardware palette cannot retain the old actor.
         mov r3,r0
+        cmp/eq #3,r0
+        bf PlayerBankWorldRefresh
+        mov.l #PlayerPalettePending,r1
+        mov.l r3,@r1
+        bra PlayerBankInvalidateActors
+        nop
+PlayerBankWorldRefresh:
         cmp/eq #2,r0
         bf PlayerBankOrdinaryRefresh
         mov.l #PlayerPalettePending,r1
@@ -67,6 +74,16 @@ PlayerBankCommitPalette:
         mov.l @r1,r0
         tst r0,r0
         bt PlayerPaletteDone
+        cmp/eq #3,r0
+        bf PlayerPaletteWorld
+        mov #0,r0
+        mov.l r0,@r1
+        mov.l #$20000000+PlayerBankLive,r1
+        mov.l r0,@r1
+        mov.l #SuperPaletteRestore,r0
+        jmp @r0
+        nop
+PlayerPaletteWorld:
         mov #0,r0
         mov.l r0,@r1
         mov.l #$20000000+PlayerBankLive,r1
@@ -106,6 +123,8 @@ PlayerBankFinishRefresh:
         mov.l #PlayerPalettePending,r1
         mov.l @r1,r0
         tst r0,r0
+        bt PlayerBankFinishOrdinary
+        cmp/eq #3,r0
         bt PlayerBankFinishOrdinary
         ; Live actor changes must retire both old bitmap generations. Retain
         ; the visible bank until the ordinary PrepareBuffer path clears and
@@ -170,6 +189,8 @@ PlayerBankTransferLong:
         nop
 PlayerBankSpecial:
         mov r6,r0
+        cmp/eq #-3,r0
+        bt PlayerBankLZ
         cmp/eq #-1,r0
         bf PlayerBankPairs
 PlayerBankPatchWord:
@@ -205,6 +226,31 @@ PlayerBankPairLoop:
 PlayerBankTransferDone:
         mov.l #PlayerBankSegment,r0
         jmp @r0
+        nop
+        lits
+
+; A transition-only whole-bank LZ4 block: long decoded length then tokens.
+; Reuse the resident common decoder; never decode cartridge art per frame.
+PlayerBankLZ:
+        sts.l pr,@-r15
+        mov.l r3,@-r15
+        mov.l r7,@-r15
+        mov.l r8,@-r15
+        mov.l r9,@-r15
+        mov.l r11,@-r15
+        mov.l @r5+,r2
+        mov r5,r7
+        mov r4,r11
+        mov.l #CommonLZToken,r0
+        jsr @r0
+        nop
+        mov.l @r15+,r11
+        mov.l @r15+,r9
+        mov.l @r15+,r8
+        mov.l @r15+,r7
+        mov.l @r15+,r3
+        lds.l @r15+,pr
+        bra PlayerBankTransferDone
         nop
         lits
 

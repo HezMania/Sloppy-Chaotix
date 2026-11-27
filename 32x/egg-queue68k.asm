@@ -16,6 +16,10 @@ EB_Queue:
  bls.s @depth
  moveq #7,d0
 @depth:
+ ; Retail builds draw commands downward, then the SH2 consumes them forward:
+ ; higher source layers arrive first. Our buckets also draw 7 down to 0.
+ ; Invert the old mapping so rear $88 precedes cockpit $80 and front $78.
+ eori.w #7,d0
  lsl.w #8,d0
  lsl.w #3,d0
  move.w d0,d3
@@ -275,4 +279,6 @@ EB_QueueLostRing:
  bclr #7,obRender(a0)
 @queue:
  move.w #$DC20,d2
- bra.w EB_Record
+ tst.w (BPN_FullRecordFlag).l
+ beq.w EB_Record
+ jmp (BPN_AppendFullLostRing).l

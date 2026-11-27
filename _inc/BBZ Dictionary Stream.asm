@@ -38,11 +38,18 @@ BBZ_StreamDictionaryRow:
         move.b (a3,d0.w),d1
 @source:
         lsl.w #2,d1
-        movea.l (a2,d1.w),a0
+        movea.l a2,a0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
+        movea.l (a0,d1.w),a0
         move.w d4,d0
         andi.w #$70,d0
         lsr.w #3,d0
         moveq #0,d1
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         move.w (a0,d0.w),d1
         tst.b (v_act).w
         beq.s @byteOffset
@@ -128,10 +135,20 @@ BBZ_StreamDictionaryColumn:
  move.b (a0,d0.w),d1
 @source:
  lsl.w #2,d1
- movea.l (a2,d1.w),a0
+ movea.l a2,a0
+ if Hybrid32X
+ jsr (Mars_MapA0).l
+ endc
+ movea.l (a0,d1.w),a0
  move.w d4,d0
  andi.w #$70,d0
  lsr.w #3,d0
+
+ if Hybrid32X
+
+ jsr (Mars_MapA0).l
+
+ endc
 
  move.w (a0,d0.w),d1
  movea.l d2,a0
@@ -140,6 +157,9 @@ BBZ_StreamDictionaryColumn:
  andi.w #$70,d0
  lsr.w #2,d0
  adda.w d0,a0
+ if Hybrid32X
+ jsr (Mars_MapA0).l
+ endc
  move.w (a0),(a1)+
  move.w 32(a0),(a1)+
  move.w 2(a0),(a5)+
@@ -244,11 +264,18 @@ BBZ_StreamDictionaryColumnCompact:
  move.b (a0,d0.w),d1
 @source:
  lsl.w #2,d1
- movea.l (a2,d1.w),a0
+ movea.l a2,a0
+ if Hybrid32X
+ jsr (Mars_MapA0).l
+ endc
+ movea.l (a0,d1.w),a0
  move.w d4,d0
  andi.w #$70,d0
  lsr.w #3,d0
  moveq #0,d1
+ if Hybrid32X
+ jsr (Mars_MapA0).l
+ endc
  move.w (a0,d0.w),d1
  lsl.l #6,d1
  movea.l d2,a0
@@ -257,6 +284,9 @@ BBZ_StreamDictionaryColumnCompact:
  andi.w #$70,d0
  lsr.w #2,d0
  adda.w d0,a0
+ if Hybrid32X
+ jsr (Mars_MapA0).l
+ endc
  move.w (a0),(a1)+
  move.w 32(a0),(a1)+
  move.w 2(a0),(a5)+

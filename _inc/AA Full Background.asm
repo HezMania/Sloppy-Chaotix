@@ -13,6 +13,9 @@ AA_DrawFullBackgroundRow:
         move.b (v_act).w,d0
         lsl.w #2,d0
         lea (AA_FullBackgroundSets).l,a0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         movea.l (a0,d0.w),a0
         move.l a0,d0
         beq.w @unsupported
@@ -20,6 +23,9 @@ AA_DrawFullBackgroundRow:
         move.w d4,d0
         andi.w #$7F0,d0
         lsr.w #2,d0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         movea.l (a0,d0.w),a0
         jsr (CBMD_CheckActive).l
         beq.w AA_CaptureFullBackgroundRow
@@ -28,6 +34,9 @@ AA_DrawFullBackgroundRow:
         lea (vdp_control_port).l,a5
         move.l #$93809400,(a5) ; 128 native tile words.
         move.l a0,d0
+        if Hybrid32X
+        jsr (Mars_DMAPhysicalD0).l
+        endc
         lsr.l #1,d0
         move.w #$9500,d1
         move.b d0,d1

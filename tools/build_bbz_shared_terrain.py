@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def main():
     spec=json.loads((ROOT/'levels/bbz-shared-terrain.json').read_text())
-    folder=ROOT/'artunc/BBZ Scenery';sources={};sets=[];maps=[]
+    folder=ROOT/'artunc/BBZ Scenery';sources={};sets=[];maps=[];sizes=[]
     scene=json.loads((folder/'source-report.json').read_text());scene['levels']={}
     text='; Generated shared source pointers; only stage entry decodes these assets.\n'
     archive='; Each common/secondary tile file occurs once in the cartridge.\n'
@@ -34,6 +34,8 @@ def main():
         path=f'artunc/BBZ Scenery/Tile Destinations {level}.bin'
         (ROOT/path).write_bytes(b''.join(struct.pack('>H',slots[tile]*32 if tile in slots else 0xffff) for tile in range(len(data)//32)))
         maps.append(f'BBZ_TileDestinations{level}')
+        sizes.append((ROOT/path).stat().st_size)
+        assert sizes[-1]<=0x8000
         archive+=f'BBZ_TileDestinations{level}: incbin "{path}"\n        even\n'
         sets.append([sources[p] for p in stage['art']])
         groups=[]
@@ -52,6 +54,7 @@ def main():
         stage['runtime_source_tiles']={old:slots[tile] for old,tile in stage['source_tiles'].items() if tile in slots}
     text+='BBZ_SharedArtSets:\n'+''.join('        dc.l '+','.join(row)+'\n' for row in sets)
     text+='BBZ_TileDestinationSets: dc.l '+','.join(maps)+'\n'
+    text+='BBZ_TileDestinationSizes: dc.w '+','.join(map(str,sizes))+'\n'
     text+='Nem_BBZ: equ '+sets[0][0]+'\n'
     for n in range(2,6):text+=f'Nem_BBZ{n}: equ {sets[n-1][0]}\n'
     (ROOT/'_inc/BBZ Shared Terrain Data.asm').write_text(text)

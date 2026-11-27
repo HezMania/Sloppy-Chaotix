@@ -20,5 +20,5 @@ done:moveq #0,d0
  move.w ($FFFFA712).w,($FFFFF590).w
  clr.w ($FFFFF596).w
  lea ($FFFF3C00).l,a0
- jsr ($3B0E9C).l
+ jsr ($3B0F7A).l
  rts

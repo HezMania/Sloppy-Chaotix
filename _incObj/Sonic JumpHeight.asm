@@ -6,6 +6,7 @@
 
 
 Sonic_JumpHeight:
+        jsr (Super_TryTransform).l
 		tst.b	$40(a0)
 		beq.s	loc_134C4
 		move.w	#-$400,d1

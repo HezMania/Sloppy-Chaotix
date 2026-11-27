@@ -4,7 +4,8 @@ import test_egg_barrier as t
 
 def main():
  c=t.boot(1);t.press(c,3);c.run(480)
- c.byte(0xff8d,1);c.byte(0xffcd,0);c.byte(0xf76c,0);c.word(0xfe30,0);c.word(0xff00,0x504);c.word(0xff8e,2);c.word(0xfe02,1)
+ c.byte(0xffcd,0);c.byte(0xf76c,0);c.word(0xfe30,0);c.word(0xff8e,2)
+ t.request_stage(c,0x504,encounter=1)
  out=t.ROOT/'32x/generated/egg-correction-visual';out.mkdir(exist_ok=True)
  rows=[];background=[];first_update=None;last_phase=None;phase_start=0;seen=set();actor=t.addr('EggBarrierActor')
  for video in range(10000):
@@ -23,7 +24,7 @@ def main():
  assert {0x18,0x1c,0x20,0x26,0x28,0x2a,0x2c}<=seen,sorted(seen)
  # A production retry must enter the same room rather than ease in from a
  # stale MM ship offset. This checks camera placement only, not playability.
- c.word(0xfe02,1);c.run(240);assert(c.word(0xf708),c.word(0xf70c))==background[0]
+ t.request_stage(c,0x504,encounter=1);c.run(240);assert(c.word(0xf708),c.word(0xf70c))==background[0]
  c.save_frame(str(out/'retry.png'))
  report=dict(rom_sha256=hashlib.sha256(t.ROM.read_bytes()).hexdigest(),background_seed=list(background[0]),background_stable_on_entry=True,retry_same_background=True,observed_boss_phases=sorted(seen),captures=rows,scope='Visual sequence and background state only; no timing or gameplay-hit checks')
  (out/'report.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps({k:v for k,v in report.items()if k!='captures'}),flush=True)

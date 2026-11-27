@@ -202,12 +202,14 @@ BDP_AnchorY:
 BDP_NotRaw:
         if BossRowCodec
         cmp/eq #3,r0
+        bt BDP_RowStream
+        cmp/eq #5,r0
         bf BDP_NotRowCodec
+BDP_RowStream:
         mov.l r9,@(48,r14)
+        mov.l r0,@(40,r14)
         mov #0,r0
         mov.l r0,@(56,r14)
-        mov #3,r0
-        mov.l r0,@(40,r14)
         bra BDP_RowsReady
         nop
 BDP_NotRowCodec:
@@ -234,6 +236,8 @@ BDP_Row:
         mov.l @(40,r14),r0
         tst r0,r0
         bt BDP_RowDecoded
+        cmp/eq #5,r0
+        bt BDP_RawRow
         mov.l r11,@-r15
         mov.l @(48,r14),r1
         mov.l @(56,r14),r2
@@ -245,6 +249,16 @@ BDP_Row:
         nop
         mov r11,r13
         mov.l @r15+,r11
+        bra BDP_RowAdvance
+        nop
+BDP_RawRow:
+        mov.l @(48,r14),r13
+        mov.l @(56,r14),r0
+        shll r0
+        mov.w @(r0,r13),r0
+        extu.w r0,r0
+        add r0,r13
+BDP_RowAdvance:
         mov.l @(56,r14),r0
         add #1,r0
         mov.l r0,@(56,r14)

@@ -37,6 +37,7 @@ def main():
                  f'\tinclude "sound/s3k/music/Mus{command:02X} - Boss.asm"\n'
                  f'\tshared Music{command:02X}\n'
                  f'Music{command:02X}End:\n\tshared Music{command:02X}End\n')
+    body += 'MusicD7:\n include "sound/s3k/music/MusD7 - Super Sonic.asm"\n shared MusicD7\nMusicD7End:\n shared MusicD7End\n'
     body += ('BossMusicEnd:\n\tshared BossMusicEnd\n'
              '\tif (BossMusicStart&$7FFF)<>0\n'
              '\tfatal "Boss music bank must start on a Z80 32KB boundary"\n\tendif\n'

@@ -87,6 +87,13 @@ def main():
  sounds={name:int(value,16) for name,value in re.findall(r'^((?:SFX|MUSIC)_\w+)\s+equ\s+\$([0-9A-Fa-f]+)',(REF/'src/sound/sound_ids.inc').read_text(),re.M)}
  for name,value in sounds.items():aliases[name]=f'${value:X}'
  for old,new in sorted(aliases.items(),key=lambda x:-len(x[0])):text=re.sub(r'\b'+old+r'\b',lambda m:new,text)
+ # Selector's repeated retail intro placement clears velocity and grounds
+ # both proxies every tick. Native players remain controllable during this
+ # presentation; initial feet placement is already owned by CB_SelectorInit.
+ # Preserve the intro timers/animation without cancelling native jumps.
+ intro='CB_loc_8BACC2:\n\tmovea.w\tCB_PlayerPointer,a0'
+ assert text.count(intro)==1
+ text=text.replace(intro,'CB_loc_8BACC2:\n\trts ; Native physics owns players after initial feet staging.\nCB_SelectorRetailIntroPlacement:\n\tmovea.w\tCB_PlayerPointer,a0',1)
  # Chaotix always had a partner; the standalone engine also supports solo.
  # An empty original claw cycle must release the root's capture handshake.
  text=text.replace('CB_sub_8B36F8:\n\tbtst\t#0,CB_LinkFlags\n\tbne.s\tCB_loc_8B3702\n\trts',
@@ -100,9 +107,9 @@ def main():
  text=text.replace('CB_loc_8B4106:\n','CB_loc_8B4106:\n\trts\nCB_SSZPanelVerticesOriginal:\n',1)
  # Original BBZ flash dispatch was emitted as raw signed offset bytes.
  # Expanded native calls shift both targets; retain the two original targets.
- flash='\tbra.s\tCB_loc_8B2970\n\tlea\tCB_unk_9D21DC,a0'
+ flash='\tlea\tCB_unk_9D21DC,a0'
  assert text.count(flash)==1
- text=text.replace(flash,'\tbra.s\tCB_loc_8B2970\nCB_loc_8B295E:\n\tlea\tCB_unk_9D21DC,a0')
+ text=text.replace(flash,'CB_loc_8B295E:\n'+flash)
  a=text.index('CB_unk_8B2AA4:');b=text.index('CB_off_8B2AA8:',a)
  text=text[:a]+'CB_unk_8B2AA4:\n\tdc.w CB_loc_8B2954-*\n\tdc.w CB_loc_8B295E-*\n'+text[b:]
  # Embedded source RAM address words also require relocation, not just symbols.
@@ -128,6 +135,15 @@ def main():
    text=re.sub(r'\bbsr(?:\.[swl])?\s+'+re.escape(name)+r'\b','jsr '+name,text)
    text=re.sub(r'\bbra(?:\.[swl])?\s+'+re.escape(name)+r'\b','jmp '+name,text)
  text=text.replace('beq.s\tCB_loc_8B2A60','beq.w CB_loc_8B2A60')
+ # Enabled32X source scenery tables are physical cartridge asset pointers.
+ # Resolve at each read boundary: nested chunk/remap queries may change banks.
+ for source,mapper in [('movea.l\t(CB_CameraProxy+$28),a0','Mars_MapA0'),
+                       ('lea\t(a4,d1.w),a3','Mars_MapA3'),
+                       ('movea.l\t$20(a1),a0','Mars_MapA0')]:
+  assert text.count(source)==1,(source,text.count(source))
+  text=text.replace(source,source+'\n if Hybrid32X\n jsr ('+mapper+').l\n endc',1)
+ # Retain the retail entry as a CPU oracle; exact skip helper exports the public name.
+ text=text.replace('CB_CalcSqrt:', 'CB_CalcSqrtOriginal:')
  lines=['; Generated original Chaotix zone boss state machines and animation tables.',
         '; Regenerate with tools/import_chaotix_bosses.py. Runtime adapters: Chaotix Bosses.asm.']
  lines += [line for line in text.splitlines() if line.strip() and not line.lstrip().startswith(';')]

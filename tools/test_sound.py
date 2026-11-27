@@ -20,14 +20,19 @@ OUT = ROOT / "sound/s3k/generated"
 
 
 def address(label):
-    text = (ROOT / "sonic.lst").read_text(errors="replace")
+    text = Path(os.environ.get("ENGINE_TEST_LISTING",ROOT / "sonic.lst")).read_text(errors="replace")
     match = re.search(r"^([0-9A-F]{8})[^\n]*\b" + label + r":", text, re.M)
     assert match, label
     return int(match[1], 16)
 
 
 def hook_base():
-    rom = (ROOT / "s1built.bin").read_bytes()
+    rom = Path(os.environ.get("ENGINE_TEST_ROM",ROOT / "s1built.bin")).read_bytes()
+    if 0x880000<=address("PlaySound")<0x900000:
+        from test_32x_sonic import diagnostic_rom_address,rom_bytes
+        base=diagnostic_rom_address(offset=0xC00,size=256)
+        assert rom_bytes(rom,base,256)==b"\xff"*256,"Sound diagnostic reservation is occupied"
+        return base
     if len(rom) >= 0x400000:
         # Keep instrumentation in native ROM space, below the fixed sound banks.
         assert rom[0x7FF00:0x80000] == bytes([255])*256, "Test hook padding is occupied"
@@ -70,12 +75,14 @@ done:
                              "sound/s3k/generated/test-hook.asm,sound/s3k/generated/test-hook.bin"],
                             cwd=ROOT, capture_output=True)
     assert result.returncode == 0, result.stdout
-    rom = bytearray((ROOT / "s1built.bin").read_bytes())
-    rom[address("VBla_Music") + 2:address("VBla_Music") + 6] = struct.pack(">I", hook_base())
+    rom = bytearray(Path(os.environ.get("ENGINE_TEST_ROM",ROOT / "s1built.bin")).read_bytes())
+    from test_32x_sonic import physical_rom_offset,patch_rom,pack_rom,rom_bytes
+    assert rom_bytes(rom,address("VBla_Music"),2)==bytes.fromhex("4eb9"),"Unexpected music callback prefix"
+    pack_rom(">I",rom,address("VBla_Music")+2,hook_base())
     payload = (OUT / "test-hook.bin").read_bytes()
-    if hook_base() < len(rom):
+    if physical_rom_offset(hook_base()) < len(rom):
         assert len(payload) <= 256
-        rom[hook_base():hook_base()+len(payload)] = payload
+        patch_rom(rom,hook_base(),payload)
     else:
         rom.extend(payload)
     rom[0x1A4:0x1A8] = struct.pack(">I", len(rom) - 1)

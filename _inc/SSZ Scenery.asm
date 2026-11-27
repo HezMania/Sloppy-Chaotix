@@ -88,6 +88,9 @@ SSZ_Deform:
         add.w d7,d0
         lea (SSZ_BackgroundStates).l,a0
         movea.l (a0,d0.w),a0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         move.w (a0)+,d6
         subq.w #1,d6
         lea (v_lvllayout+$A).w,a1
@@ -292,6 +295,9 @@ SSZ_PaletteCycle:
         clr.l (v_pal_buffer+28).w
         clr.l (v_pal_buffer+36).w
         movea.l (a4),a0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         lea (v_pal_dry).w,a1
         moveq #15,d0
 @base:
@@ -332,19 +338,29 @@ SSZ_PaletteCycle:
 @done:
         rts
 SSZ_ApplyPalette:
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         move.l d7,d5
         sub.l (a5),d5
         move.l d7,(a5)
         move.w (a0)+,d6
         subq.w #1,d6
-        bmi.s @done
+        bmi.w @done
         lea (v_pal_dry).w,a1
         moveq #-1,d4
 @color:
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         move.w (a0)+,d3
         moveq #0,d1
         move.w (a0)+,d1
         movea.l (a0)+,a2
+        if Hybrid32X
+        jsr (Mars_UnmapA0).l
+        jsr (Mars_MapA2).l
+        endc
         cmp.w d4,d1
         beq.s @cachedCursor
         move.w d1,d4

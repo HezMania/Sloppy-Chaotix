@@ -26,6 +26,10 @@ MM_FastFloor1_FG:
 MM_FastFloor1_ZeroChunk:
         moveq #0,d1
 MM_FastFloor1_Offset:
+        cmpi.b #1,(v_egg_encounter).w
+        bne.s MM_FastFloor1_NormalChunk
+        bsr.w MM_EggCollisionChunk
+MM_FastFloor1_NormalChunk:
         lsl.w #7,d1
         move.w d2,d0
         andi.w #$70,d0
@@ -145,6 +149,10 @@ MM_FastFloor2_FG:
 MM_FastFloor2_ZeroChunk:
         moveq #0,d1
 MM_FastFloor2_Offset:
+        cmpi.b #1,(v_egg_encounter).w
+        bne.s MM_FastFloor2_NormalChunk
+        bsr.w MM_EggCollisionChunk
+MM_FastFloor2_NormalChunk:
         lsl.w #7,d1
         move.w d2,d0
         andi.w #$70,d0
@@ -253,6 +261,10 @@ MM_FastWall1_FG:
 MM_FastWall1_ZeroChunk:
         moveq #0,d1
 MM_FastWall1_Offset:
+        cmpi.b #1,(v_egg_encounter).w
+        bne.s MM_FastWall1_NormalChunk
+        bsr.w MM_EggCollisionChunk
+MM_FastWall1_NormalChunk:
         lsl.w #7,d1
         move.w d2,d0
         andi.w #$70,d0
@@ -372,6 +384,10 @@ MM_FastWall2_FG:
 MM_FastWall2_ZeroChunk:
         moveq #0,d1
 MM_FastWall2_Offset:
+        cmpi.b #1,(v_egg_encounter).w
+        bne.s MM_FastWall2_NormalChunk
+        bsr.w MM_EggCollisionChunk
+MM_FastWall2_NormalChunk:
         lsl.w #7,d1
         move.w d2,d0
         andi.w #$70,d0

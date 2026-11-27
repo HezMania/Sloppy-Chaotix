@@ -15,6 +15,9 @@
 
 
 KosDec:
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 
 		subq.l	#2,sp	; make space for 2 bytes on the stack
 		move.b	(a0)+,1(sp)
@@ -107,5 +110,8 @@ Kos_SeparateRLE2:
 
 Kos_Done:
 		addq.l	#2,sp	; restore stack pointer
+        if Hybrid32X
+        jsr (Mars_UnmapA0).l
+        endc
 		rts	
 ; End of function KosDec

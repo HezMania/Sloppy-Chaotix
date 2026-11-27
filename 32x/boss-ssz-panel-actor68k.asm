@@ -28,8 +28,9 @@ CB_SSZPanelActor:
  move.w $C(a6),d0
  sub.w (v_screenposy).w,d0
  move.w d0,$16(a6)
- ; Source priority80 maps to2000. ADD reproduces its upper-zero/X-clear ABI.
- move.l #$1000,d3
+ ; Match CB_Queue's retail order: priority80 maps to1800. ADD retains
+ ; the dispatcher's upper-zero/X-clear ABI for the specialized panel path.
+ move.l #$C00,d3
  add.w d3,d3
  jsr (CB_QueueSSZPanel).l
  movem.l (sp)+,d7/a0/a6

@@ -177,6 +177,12 @@ BBZ_LoadObjects:
         rts
 
 BBZ_GetObjectList:
+        bsr.w BBZ_GetObjectListPhysical
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
+        rts
+BBZ_GetObjectListPhysical:
         cmpi.b #2,(v_egg_encounter).w
         blo.s @ordinaryEncounterList
         jmp (CB_GetObjectList).l

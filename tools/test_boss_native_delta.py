@@ -62,14 +62,15 @@ def main():
    # The source object snapshot is already owned; the helper reads slot bytes.
    code=bytes.fromhex('46FC270033FC400700A1512831F900C00008F5E4')+struct.pack('>HI',0x247c,0xffff3c00)+struct.pack('>HH',0x383c,count)+bytes.fromhex('7000')+struct.pack('>HI',0x4eb9,address('BPN_UploadDelta'))+bytes.fromhex('31F900C00008F5E631C0F5E0')+struct.pack('>HHI',0x33fc,0xa400,0xa15122)+struct.pack('>HHI',0x33fc,seq,0xa15128)+bytes.fromhex('31FC0001F5E260FE')
   if cancel:
+   rv=0 if 0x880000<=address('BPN_UploadDelta')<0x900000 else 1
    stem=R/f'TEMPfolder/boss-fifo-cancel-{os.getpid()}'
    stem.with_suffix('.asm').write_text(f''' org $FFFF7C00
  move.w #$2700,sr
  move.w #128,($A15120).l
  move.w #384,($A15122).l
- move.b #0,($A15107).l
+ move.b #{rv},($A15107).l
  move.w #384,($A15110).l
- move.b #4,($A15107).l
+ move.b #{4|rv},($A15107).l
  move.w #$600B,($A15128).l
  move.w #511,d1
 WaitStart:
@@ -83,7 +84,7 @@ Started:
  move.w #$5678,($A15112).l
  move.w #$9ABC,($A15112).l
  move.w #$DEF0,($A15112).l
- move.b #0,($A15107).l
+ move.b #{rv},($A15107).l
  move.w #$600D,($A15128).l
  move.w #511,d1
 WaitCancel:

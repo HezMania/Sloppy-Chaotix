@@ -72,8 +72,10 @@ def main(name):
     def hud(canvas):
         for i in range(0,len(blank),2):
             if blank[i:i+2]!=b'\0\0':canvas[i:i+2]=blank[i:i+2]
+    retail_ssz=os.environ.get('BOSS_GEOMETRY_RETAIL_SSZ')=='1'
+    assert not retail_ssz or name=='ssz'
     raw_images={}
-    if capture:
+    if capture or retail_ssz:
         for flip in range(4):
             clear();raw_actor(flip<<1);raw_images[flip]=frame()[0]
             support=sum(raw_images[flip][i:i+2]!=b'\0\0' and blank[i:i+2]==b'\0\0'for i in range(0,len(blank),2))
@@ -104,6 +106,20 @@ def main(name):
             rows.append(dict(input=case,pixels=base64.b64encode(zlib.compress(canonical,9)).decode()))
         else:
             baseline=zlib.decompress(base64.b64decode(expected['cases'][number]['pixels']))
+            if retail_ssz and 'layered'in case:
+                # Retail prepends commands after ascending layer enumeration;
+                # the SH2 consumes wire records forwards: higher depths first.
+                canonical=bytearray(len(blank));variant=case['layered']
+                depths=[(0x80,0x8c,0x74)[(i+variant)%3]for i in range(3)]+[0x80 if variant&1 else 0x8c]
+                # Ties retain the engine's established bucket LIFO; this
+                # selected fix changes the distinct layer direction only.
+                for i in sorted(range(4),key=lambda i:(depths[i],i),reverse=True):
+                    if i<3:polygon(canonical,polygons[i],(16,121,34)[i])
+                    else:
+                        raw=raw_images[(variant>>1)&3]
+                        for at in range(0,len(raw),2):
+                            if raw[at:at+2]!=b'\0\0':canonical[at:at+2]=raw[at:at+2]
+                hud(canonical);baseline=bytes(canonical)
             if baseline!=rgb:
                 (t.OUT/f'boss-geometry-failed-{name}-expected.rgb555').write_bytes(baseline)
                 (t.OUT/f'boss-geometry-failed-{name}-actual.rgb555').write_bytes(rgb)
@@ -112,7 +128,7 @@ def main(name):
         checked+=320*224
     if capture:
         path.write_text(json.dumps(dict(reference_rom_sha256=sha,reference='Independent source Q16 reciprocal/floor/inclusive span math, original native six-vertex split and priority/LIFO composition; only raw sprite/HUD colors captured from validated old build',cases=rows),separators=(',',':'))+'\n')
-    result=dict(passed=True,capture=capture,rom_sha256=sha,encounter=name,cases=len(inputs),rgb555_pixel_checks=checked,baseline_sha256=BASELINE,layering_cases=8,known_old_pipeline_pixels_differing_from_canonical_math=old_math_differences,scope='Independent Q16 geometry/sprite pixels with obsolete-frame discard disabled; no timing pass')
+    result=dict(passed=True,retail_SSZ_depth_order=retail_ssz,capture=capture,rom_sha256=sha,encounter=name,cases=len(inputs),rgb555_pixel_checks=checked,baseline_sha256=BASELINE,layering_cases=8,known_old_pipeline_pixels_differing_from_canonical_math=old_math_differences,scope='Independent Q16 geometry/sprite pixels with obsolete-frame discard disabled; no timing pass')
     (t.OUT/f'test-boss-geometry-pipeline-{name}.json').write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result),flush=True)
 
 if __name__=='__main__':

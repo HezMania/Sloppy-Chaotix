@@ -7094,7 +7094,41 @@ S3K_SoundROM:	incbin "sound/s3k/generated/rom.bin",0,$8C00
         endc
         dcb.b $8F200-*,$FF
         incbin "sound/s3k/generated/rom.bin",$F200,$E00
+        if Hybrid32X
+        incbin "sound/s3k/generated/rom.bin",$10000,$5200
+        ; Audited FF sound padding: strict observer $95000..$951FF stays free.
+CB_CompoundNativeROMStart:
+        include "32x/boss-cttz-compound68k.asm"
+CB_CompoundNativeROMEnd:
+        include "32x/boss-bbz-hscroll-key68k.asm"
+        if *>$95400
+        inform 3,"BBZ hscroll keys overlap diagnostic GPU bootstrap"
+        endc
+        if *>$95800
+        inform 3,"CTTZ compound helper exceeds audited sound padding"
+        endc
+        dcb.b $95800-*,$FF
+        ; Source SilentSampleEnd <= $95800 and the original hole is all FF.
+CB_RingFloorROMStart:
+        include "_inc/Chaotix Boss Ring Floor.asm"
+CB_RingFloorROMEnd:
+        include "32x/boss-ring-append68k.asm"
+        include "32x/boss-sqrt68k.asm"
+        if *>$96000
+        inform 3,"Boss native ring helpers exceed audited DAC-tail padding"
+        endc
+        dcb.b $96000-*,$FF
+        incbin "sound/s3k/generated/rom.bin",$16000,$B30
+CB_CompoundMapROMStart:
+        include "32x/generated/boss-cttz-compound-sources.asm"
+CB_CompoundMapROMEnd:
+        if *>$96C00
+        inform 3,"Compound map overlaps native credits"
+        endc
+        dcb.b $96C00-*,$FF
+        else
         incbin "sound/s3k/generated/rom.bin",$10000,$6C00
+        endc
         ; Music9A/9B/9C end before $96C00; build_sound asserts this entire
         ; reclaimed region was padding. Keep all sound addresses unchanged.
 BPN_CreditROMStart:
@@ -7222,11 +7256,16 @@ CB_PackedMidStart:
         dcb.b $3A0000-*,$FF
 CB_NativeStart:
         include "_inc/Chaotix Boss Integration.asm"
+        include "32x/boss-bbz-hscroll68k.asm"
+        include "32x/boss-bbz-static68k.asm"
 CB_NativeEnd:
-        if *>$3B1C60
+        if *>$3B1BF8
+        inform 3,"Boss native data leaves less than eight bytes of prefetch padding"
+        endc
+        if *>$3B1C00
         inform 3,"Boss controller integration exceeds reserved code region"
         endc
-        dcb.b $3B1C60-*,$FF
+        dcb.b $3B1C00-*,$FF
 CB_PackedHighStart:
 ; CB archive omitted only for origin discovery.
         if *>$3BDC10

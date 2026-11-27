@@ -69,6 +69,9 @@ MM2_MD_Art: incbin "artnem/MM2-MD Runtime Terrain.bin"
 MM1_MD_Art: incbin "artnem/MM1-MD Runtime Terrain.bin"
         even
         even
+MM_Objects2_0: incbin "objpos/mm2-morning.bin"
+        even
+        even
 MM_Objects4_0: incbin "objpos/mm4-morning.bin"
         even
         even
@@ -109,9 +112,6 @@ MM5_MD_Secondary: incbin "collide/MM5-MD Secondary.bin"
         even
         even
 MM_Objects4_1: incbin "objpos/mm4-day.bin"
-        even
-        even
-MM_Objects1_2: incbin "objpos/mm1-sunset.bin"
         even
         even
 MM_Objects1_3: incbin "objpos/mm1-night.bin"
@@ -735,6 +735,9 @@ MM5_MD_Background0: dc.w 16
         incbin "artunc/MM5-MD Runtime Background 0.bin"
         even
         even
+MM_Pal2_2: incbin "palette/Marina Madness 2 Evening.bin"
+        even
+        even
 MM_Pal2_3: incbin "palette/Marina Madness 2 Night.bin"
         even
         even
@@ -773,6 +776,16 @@ MM_Pal5_2: incbin "palette/Marina Madness 5 Evening.bin"
         even
 MM_Pal5_3: incbin "palette/Marina Madness 5 Night.bin"
         even
+        even
+MM_ShipScript9: incbin "artunc/MM Scenery/MM_ShipScript9.bin"
+        even
+        even
+MM_PaletteFrames3: incbin "artunc/MM Scenery/MM_PaletteFrames3.bin"
+        even
+        even
+MM_Animation5: dc.w 7
+        dc.l MM_Animation5_0,MM_Animation5_1,MM_Animation5_2,MM_Animation5_3
+        dc.l MM_Animation5_4,MM_Animation5_5,MM_Animation5_6
         even
 MM_AnimationSet1: dc.w 6
         dc.l MM_Animation0,MM_Animation1,MM_Animation2,MM_Animation3
@@ -1634,12 +1647,13 @@ MM_Animation3: dc.w 3
 MM_Animation4: dc.w 3
         dc.l MM_Animation4_0,MM_Animation4_1,MM_Animation4_2
         even
+MM_AtlasInfo: dc.l MM_AtlasLow0,MM_AtlasHigh1
+        dc.w 3072,2880
+        even
 MM_PaletteFrames2: incbin "artunc/MM Scenery/MM_PaletteFrames2.bin"
         even
         even
-MM_Cycles009B930A: dc.w 1
-        dc.w 34
-        dc.l MM_PaletteFrames2
+MM_TransferPaletteProgram: dc.l MM_Cycles009B930A
         even
 MM_Packed1End:
         if *>$0F0000

@@ -1,6 +1,10 @@
  org $FFFFA300
  movem.l d7/a6,-(sp)
- move.b ($FFFF9CB7).w,($FE05).w
- jsr ($154E58).l
+ tst.b ($FFFF9CB5).w
+ beq.s fixtureQueue
+ clr.b ($FFFF9CB5).w
+ jsr ($3AE08A).l
+fixtureQueue: lea 8(a0),a6
+ jsr ($3AD8A0).l
  movem.l (sp)+,d7/a6
  rts

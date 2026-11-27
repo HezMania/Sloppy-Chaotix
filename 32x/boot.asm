@@ -8,12 +8,15 @@
         dc.l $06000400,$06000500,$06000000,$06000200
 Mars_ColdStart:
         incbin "32x/mars_init.bin"
+        ; Physical header/IP end here. Native labels now use the fixed ROM
+        ; mirror while the output file retains its physical cartridge offsets.
+        obj $880000+*
 Mars_HotStart:
         move.w #$2700,sr
-        ; SH2 executes solely from SDRAM, so MD/Z80 can retain their normal ROM view.
-        move.w #1,($A15106).l
+        ; The official initial program enters at $880800 with RV=0. Keep
+        ; both execution and BIOS interrupt jump stubs in that same mapping.
         clr.w ($A1512C).l
-        move.w #$FFFF,($A15122).l ; official MD startup is finished; SH2 may claim the VDP
+        move.w #$FFFF,($A15122).l
         move.l #v_systemstack&$FFFFFF,sp
         jmp (GameProgram).l
 
@@ -77,6 +80,18 @@ Mars_WaitQueued:
 Mars_ConsumeFrame:
         cmpi.b #1,(v_egg_encounter).w
         blo.s @legacy
+        cmpi.b #7,(v_egg_encounter).w
+        bhi.s @legacy
+        cmpi.b #id_Level,(v_gamemode).w
+        bne.s @legacy
+        tst.w (v_debuguse).w
+        bne.s @checkOwner
+        ; Cold intent owns the final legacy descriptor before ColdPhase1 is
+        ; published. An IRQ must not add4000 between that publication and the
+        ; Master's exact capture validation, or its required ACK can be lost.
+        cmpi.w #2,(BPN_ModeRequest).l
+        beq.s @done
+@checkOwner:
         cmpi.w #BPN_OwnerValue,(BPN_OwnerMagic).w
         bne.s @legacy
         cmpi.w #2,(BPN_Mode).l
@@ -202,6 +217,9 @@ Mars_Publish:
         ori.w #2,(v_mars_mode).w
         tst.b obSpinDash(a0)
         beq.s @base
+        jsr (Super_IsActor).l
+        tst.b d0
+        bne.s @base
         cmpi.w #4,(v_playermode).w
         bhs.s @base
         addi.w #88,d2
@@ -872,3 +890,5 @@ Mars_WaterFlags:
         addq.w #1,d0
         or.w d0,d2
 @done: rts
+        include "32x/rom-dma68k.asm"
+        objend ; resume physical layout before sonic.asm boot padding

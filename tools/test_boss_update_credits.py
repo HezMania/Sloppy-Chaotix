@@ -21,10 +21,11 @@ def main():
  p=subprocess.run([str(R/'asm68k.exe'),'/p','/o','ae-',str(stem.with_suffix('.asm'))+','+str(stem.with_suffix('.bin'))],capture_output=True);assert not p.returncode,p.stdout+p.stderr
  for i,b in enumerate(stem.with_suffix('.bin').read_bytes()):c.byte(0xa700+i,b)
  f.address=lambda name:0xffffa700 if name=='WaitStub'else lookup(name)
+ scenes=tuple(range(1,8)) if os.environ.get("BOSS_MAIN_ALL7")=="1" else (3,5,7)
  cases=0
  for gm,owner,mode,enabled,enc,debug,pause in itertools.product((0,12),(0,0x4250),(0,2),(0,1),range(9),(0,1),(0,1)):
   c.byte(0xf600,gm);c.word(0xf5aa,owner);c.word(0x7b82,mode);c.byte(0x7d79,enabled);c.byte(0xff8d,enc);c.word(0xfe08,debug);c.word(lookup('f_pause')&65535,pause)
-  regs=n.call('BPN_MainCaptureEnabled');wanted=gm==12 and owner==0x4250 and mode==2 and enabled==1 and enc in(3,5,7) and not debug and not pause
+  regs=n.call('BPN_MainCaptureEnabled');wanted=gm==12 and owner==0x4250 and mode==2 and enabled==1 and enc in scenes and not debug and not pause
   assert bool(n.sr&4)==wanted and regs==n.last_regs,('EnabledGPR/Z',gm,owner,mode,enabled,enc,debug,pause)
   cases+=1
  def valid():
@@ -65,7 +66,7 @@ def main():
  n.call('BPN_InputBegin');assert c.byte(0xf605)&0x70==0x70 and c.byte(0xf607)&0x70==0x70,'Snapshotlostpress'
  n.call('BPN_InputBegin');assert not c.byte(0xf605)&0x70 and not c.byte(0xf607)&0x70,'Actionedgereplayed'
  c.buttons.clear();c.buttons2.clear();c.run(2);setlong(0x7d32,lng(0xfe0c));n.call('WaitStub');n.call('BPN_InputEnd');assert not c.byte(0xf604)&0x70 and not c.byte(0xf606)&0x70,'Physicalreleasewithheld'
- report=dict(passed=True,rom_sha256=hashlib.sha256(n.image).hexdigest(),predicate_cases=cases,fresh_scene_flag_credit_clear_cases=cold_cases,predicate_allGPRs=True,actual_IRQ_credit_wait=True,blocked_Begin_no_charge=True,successful_Begin_one_charge=True,LastStart_prevents_burst=True,retained_backlog=True,wrap32=True,unreserved_stale_epoch_and_duplicate_rejected=True,reset_preserves_enable=True,both_ports_physical_edges_once_and_live_snapshot_owned=True,no_state_save_load=True,wait_and_blocked_no_gameplay_timer_advance=True,performance_not_established=True)
+ report=dict(passed=True,rom_sha256=hashlib.sha256(n.image).hexdigest(),predicate_cases=cases,expected_enabled_encounters=scenes,fresh_scene_flag_credit_clear_cases=cold_cases,predicate_allGPRs=True,actual_IRQ_credit_wait=True,blocked_Begin_no_charge=True,successful_Begin_one_charge=True,LastStart_prevents_burst=True,retained_backlog=True,wrap32=True,unreserved_stale_epoch_and_duplicate_rejected=True,reset_preserves_enable=True,both_ports_physical_edges_once_and_live_snapshot_owned=True,no_state_save_load=True,wait_and_blocked_no_gameplay_timer_advance=True,performance_not_established=True)
  (R/'32x/generated/test-boss-update-credits.json').write_text(json.dumps(report,indent=2));print(json.dumps(report),flush=True)
 if __name__=='__main__':
  try:main();os._exit(0)

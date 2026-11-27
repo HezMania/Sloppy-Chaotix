@@ -8,7 +8,7 @@ fix_sndbugs = 1
 z80_SoundDriverStart = 0
 Snd_Bank2_Start = Music81
 mus__First = 1
-mus__End = 023h
+mus__End = 024h
 mus_ExtraLife = 8
 mus_CreditsK = 0DCh
 mus_SEGA = 0FFh
@@ -253,10 +253,10 @@ bankswitch1 macro
 			ld	(hl), a
 		endm
 	if fix_sndbugs
-		ld	(hl),h ; The low bit of h is 0
+		ld	(hl),1 ; Ninth bank bit selects the RV0 fixed $880000 mirror
 	else
+		ld	(hl), 1
 		xor	a
-		ld	(hl), a
 	endif
     endm
 
@@ -268,10 +268,10 @@ bankswitch2 macro
 			ld	(hl), a
 		endm
 	if fix_sndbugs
-		ld	(hl),h ; The low bit of h is 0
+		ld	(hl),1 ; Ninth bank bit selects the RV0 fixed $880000 mirror
 	else
+		ld	(hl), 1
 		xor	a
-		ld	(hl), a
 	endif
     endm
 
@@ -282,8 +282,9 @@ bankswitch3 macro
 		ld	(zBankRegister), a
 		rrca
 		djnz	.bankloop
-		xor	a
+		ld	a, 1
 		ld	(zBankRegister), a
+		xor	a ; Preserve the original A/F return contract.
     endm
 
 bankswitchToMusic macro
@@ -295,10 +296,10 @@ bankswitchToMusic macro
 			ld	(hl), a
 		endm
 	if fix_sndbugs
-		ld	(hl),h ; The low bit of h is 0
+		ld	(hl),1 ; Ninth bank bit selects the RV0 fixed $880000 mirror
 	else
+		ld	(hl), 1
 		xor	a
-		ld	(hl), a
 	endif
     endm
 
@@ -316,7 +317,9 @@ __LABEL__ label $
 zmake68kPtr function addr,zROMWindow+(addr&7FFFh)
 
 ; function to turn a 68k address into a bank byte
-zmake68kBank function addr,(((addr&3F8000h)/zROMWindow))
+; All sound data is physically below $80000. The low bank byte plus the
+; explicit ninth bit1 addresses $880000+physical independently of 32X bank900000.
+zmake68kBank function addr,(((addr&7F8000h)/zROMWindow)+10h)
 ; ---------------------------------------------------------------------------
 ; ===========================================================================
 ; Entry Point
@@ -2772,7 +2775,7 @@ z80_MusicBanks:
 	rept 19
 	db zmake68kBank(Music81)
 	endm
-	db zmake68kBank(Music94),zmake68kBank(Music95),zmake68kBank(Music96),zmake68kBank(Music97),zmake68kBank(Music98),zmake68kBank(Music99),zmake68kBank(Music9A),zmake68kBank(Music9B),zmake68kBank(Music9C),zmake68kBank(Music9D),zmake68kBank(Music9E),zmake68kBank(Music9F),zmake68kBank(MusicD4),zmake68kBank(MusicD5),zmake68kBank(MusicD6)
+	db zmake68kBank(Music94),zmake68kBank(Music95),zmake68kBank(Music96),zmake68kBank(Music97),zmake68kBank(Music98),zmake68kBank(Music99),zmake68kBank(Music9A),zmake68kBank(Music9B),zmake68kBank(Music9C),zmake68kBank(Music9D),zmake68kBank(Music9E),zmake68kBank(Music9F),zmake68kBank(MusicD4),zmake68kBank(MusicD5),zmake68kBank(MusicD6),zmake68kBank(MusicD7)
 
 ; =============== S U B	R O U T	I N E =======================================
 ;
@@ -4504,7 +4507,7 @@ z80_MusicPointers:
 	dw zmake68kPtr(Music91)
 	dw zmake68kPtr(Music92)
 	dw zmake68kPtr(Music93)
-	dw zmake68kPtr(Music94),zmake68kPtr(Music95),zmake68kPtr(Music96),zmake68kPtr(Music97),zmake68kPtr(Music98),zmake68kPtr(Music99),zmake68kPtr(Music9A),zmake68kPtr(Music9B),zmake68kPtr(Music9C),zmake68kPtr(Music9D),zmake68kPtr(Music9E),zmake68kPtr(Music9F),zmake68kPtr(MusicD4),zmake68kPtr(MusicD5),zmake68kPtr(MusicD6)
+	dw zmake68kPtr(Music94),zmake68kPtr(Music95),zmake68kPtr(Music96),zmake68kPtr(Music97),zmake68kPtr(Music98),zmake68kPtr(Music99),zmake68kPtr(Music9A),zmake68kPtr(Music9B),zmake68kPtr(Music9C),zmake68kPtr(Music9D),zmake68kPtr(Music9E),zmake68kPtr(Music9F),zmake68kPtr(MusicD4),zmake68kPtr(MusicD5),zmake68kPtr(MusicD6),zmake68kPtr(MusicD7)
 
 z80_SFXPointers:
 	dw zmake68kPtr(SoundB5),zmake68kPtr(SoundCE)

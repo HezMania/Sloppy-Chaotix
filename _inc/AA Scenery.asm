@@ -39,11 +39,17 @@ AA_LoadAnimationAtlas:
         jsr (AA_VariantOffset).l
         lea (AA_AnimationAtlasSets).l,a0
         movea.l (a0,d0.w),a0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         move.w (a0)+,d0
         lsr.w #2,d0
         subq.w #1,d0
         movea.l (a0),a0
         lea (v_aa_animation_atlas).w,a1
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 @copy:
         move.l (a0)+,(a1)+
         dbf d0,@copy
@@ -153,6 +159,9 @@ AA_LoadCheckpointPalette:
 @selected:
         lea (v_pal_dry_dup).w,a1
         moveq #31,d0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 @copy:
         move.l (a0)+,(a1)+
         dbf d0,@copy
@@ -252,14 +261,24 @@ AA_ResetAreaClocks:
         clr.w (v_pal_buffer+8).w
         rts
 AA_ApplyPalette:
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         move.w (a0)+,d6
         subq.w #1,d6
-        bmi.s @done
+        bmi.w @done
         lea (v_pal_dry).w,a1
         lea (v_pal_buffer).w,a3
 @color:
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         move.w (a0)+,d3
         movea.l (a0)+,a2
+        if Hybrid32X
+        jsr (Mars_UnmapA0).l
+        jsr (Mars_MapA2).l
+        endc
         moveq #0,d0
         moveq #0,d1
         move.b 1(a3),d0
@@ -304,6 +323,9 @@ AA_ApplyPalette:
 @done:
         rts
 AA_FadePalette:
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         lea (v_pal_dry).w,a1
         moveq #63,d6
         moveq #0,d7

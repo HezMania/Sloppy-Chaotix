@@ -5,23 +5,22 @@
  dcb.b $385280-*,0
 CB_Bank_kai: incbin "32x/generated/boss-kai-object-bank-packed.bin"
  even
- dcb.b $394C40-*,0
+ dcb.b $394C20-*,0
 CB_Bank_final: incbin "32x/generated/boss-final-object-bank-packed.bin"
  even
- dcb.b $39F2C4-*,0
-CB_CTTZ_Blocks: incbin "artunc/Chaotix Boss Arenas/CTTZ Blocks.kos"
+ dcb.b $39F284-*,0
+CB_Kai_Blocks: incbin "artunc/Chaotix Boss Arenas/Kai Blocks.kos"
  even
  even
- dcb.b $39FB12-*,0
-CB_CTTZ_Primary: incbin "artunc/Chaotix Boss Arenas/CTTZ Primary.bin"
+ dcb.b $39FF5A-*,0
+CB_SSZ_Layout: incbin "artunc/Chaotix Boss Arenas/SSZ Layout.kos"
  even
  even
- dcb.b $39FF12-*,0
-CB_Kai_Layout: incbin "artunc/Chaotix Boss Arenas/Kai Layout.kos"
+ dcb.b $39FFDC-*,0
+CB_CTTZ_ArenaPointers: dc.l CB_CTTZ_Art,CB_CTTZ_Blocks,CB_CTTZ_Chunks,CB_CTTZ_Layout,CB_CTTZ_Primary,CB_CTTZ_Secondary,CB_CTTZ_Palette,CB_CTTZ_Rows
  even
- even
- dcb.b $39FFD6-*,0
-CB_Kai_ArenaPointers: dc.l CB_Kai_ArtKos,CB_Kai_Blocks,CB_Kai_Chunks,CB_Kai_Layout,CB_Kai_Primary,CB_Kai_Secondary,CB_Kai_Palette,CB_Kai_Rows
+ dcb.b $39FFFC-*,0
+CB_CTTZ_Camera: dc.w $A0,$A0
  even
 CB_PackedMidEnd:
  if *>$3A0000

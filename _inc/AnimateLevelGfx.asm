@@ -117,6 +117,10 @@ AniArt_GHZ_Smallflower:
 ; ---------------------------------------------------------------------------
 
 LoadTiles:
+        if Hybrid32X
+        jsr (Mars_MapA1).l
+        endc
+@copyTile:
 		move.l	(a1)+,(a6)
 		move.l	(a1)+,(a6)
 		move.l	(a1)+,(a6)
@@ -125,7 +129,7 @@ LoadTiles:
 		move.l	(a1)+,(a6)
 		move.l	(a1)+,(a6)
 		move.l	(a1)+,(a6)
-		dbf	d1,LoadTiles
+		dbf	d1,@copyTile
 		rts	
 ; End of function LoadTiles
 

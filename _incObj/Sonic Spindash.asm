@@ -37,6 +37,11 @@ Sonic_UpdateSpindash:
         move.b obSpinCharge(a0),d0
         add.w d0,d0
         move.w SpinDash_Speeds(pc,d0.w),obInertia(a0)
+        jsr (Super_IsActor).l
+        tst.b d0
+        beq.s @ordinaryRelease
+        addi.w #$300,obInertia(a0) ; original S2 Super table: B00..F00
+@ordinaryRelease:
         move.w obInertia(a0),d0
         subi.w #$800,d0
         add.w d0,d0

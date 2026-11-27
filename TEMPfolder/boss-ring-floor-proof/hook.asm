@@ -1,9 +1,9 @@
  include "Constants.asm"
  include "Variables.asm"
- org $95000
+ org $95400
 Hook:
  movem.l d0-d7/a0-a6,-(sp)
- move.l #$1BB4E,(a0)
+ move.l #$1BB62,(a0)
  move.l (v_mm_motion).w,-(sp)
  clr.l ($FFFFF5D0).w
  clr.l ($FFFFF5D4).w
@@ -96,7 +96,7 @@ sensor:
  move.l d7,-(sp)
  move.l a5,-(sp)
  move.l a6,-(sp)
- jsr ($23120).l
+ jsr ($231D4).l
  cmp.l 8(sp),d7
  bne.w abiGeneric
  cmpa.l 4(sp),a5
@@ -104,7 +104,7 @@ sensor:
  cmpa.l (sp),a6
  bne.w abiGeneric
  move.w d1,-(sp)
- jsr ($1A06A).l
+ jsr ($1A078).l
  cmp.l 10(sp),d7
  bne.w abiFast
  cmpa.l 6(sp),a5

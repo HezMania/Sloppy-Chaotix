@@ -58,6 +58,9 @@ PCycle_GHZ:
 		lea	(Pal_GHZCyc).l,a0
 
 PCycGHZ_Go:
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 		subq.w	#1,(v_pcyc_time).w ; decrement timer
 		bpl.s	PCycGHZ_Skip	; if time remains, branch
 

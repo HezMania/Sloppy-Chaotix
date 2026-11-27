@@ -26,6 +26,9 @@ NemDecToRAM:
 		lea	(NemPCD_WriteRowToRAM).l,a3 ; advance to the next location after each write
 
 NemDecMain:
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 		lea	(v_ngfx_buffer).w,a1
 		move.w	(a0)+,d2	; get number of patterns
 		lsl.w	#1,d2

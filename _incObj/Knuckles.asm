@@ -12,6 +12,10 @@ Knuckles_LoadBank:
 Knuckles_LoadBankLive:
         movem.l d0-d3/a0,-(sp)
         moveq #-2,d0
+        bra.s Knuckles_BankBegin
+Knuckles_LoadBankSuper:
+        movem.l d0-d3/a0,-(sp)
+        moveq #-3,d0
 Knuckles_BankBegin:
         move.w sr,-(sp)
         move.w #$2700,sr

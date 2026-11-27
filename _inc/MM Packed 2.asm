@@ -11,13 +11,13 @@ MM_AtlasLow0: incbin "artunc/MM Scenery/MM_AtlasLow0.bin"
 MM_AtlasHigh1: incbin "artunc/MM Scenery/MM_AtlasHigh1.bin"
         even
         even
+MM_Pal1_3: incbin "palette/Marina Madness 1 Night.bin"
+        even
+        even
 MM_Pal2_0: incbin "palette/Marina Madness 2 Morning.bin"
         even
         even
 MM_Pal2_1: incbin "palette/Marina Madness 2 Day.bin"
-        even
-        even
-MM_Pal2_2: incbin "palette/Marina Madness 2 Evening.bin"
         even
         even
 MM_ShipScript10: incbin "artunc/MM Scenery/MM_ShipScript10.bin"

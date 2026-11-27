@@ -13,7 +13,7 @@ OUT=ROOT/'32x/generated'
 
 
 def scenario(region):
-    emulator.test_rom=lambda:(ROOT/'sonic-engine.32x').read_bytes()
+    emulator.test_rom=lambda:Path(os.environ.get('ENGINE_TEST_ROM',str(ROOT/'sonic-engine.32x'))).read_bytes()
     core=emulator.Core(ROOT/'tools/32x/picodrive_libretro.dll',region=region)
     sheets={name:png_pixels(ROOT/f'artunc/Objects32X/{name}.png',alpha=True)[2]
             for name in ('Rings','Monitors','Spikes')}
@@ -83,7 +83,7 @@ def scenario(region):
                     9:(48,80),10:(0,80),12:(16,64),13:(16,80),14:(32,64),15:(0,64)}
     spike=crop('Spikes',0,0,8,32)
     side=[list(row) for row in zip(*spike)][::-1]
-    core.run(720);core.buttons.add(3);core.run(2);core.buttons.clear();core.run(480); __import__("test_level_entry").enter_stage(core,0)
+    core.run(720);__import__("test_32x_sonic").wait_mapped_title(core);core.buttons.add(3);core.run(2);core.buttons.clear();core.run(480); __import__("test_level_entry").enter_stage(core,0)
     for zone in range(5):
         if zone:
             core.word(0xfe10,zone<<8);core.word(0xfe02,1);core.run(480)

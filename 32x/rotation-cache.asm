@@ -1,6 +1,12 @@
 ; Two current rotated poses occupy the otherwise unused end of the BBZ art bank.
 ; Repeated physics poses blit byte pixels instead of repeating inverse mapping.
 CacheRotatedActor:
+        ; A changing Super pose and its larger partner are cheaper through
+        ; the resident clipped-row path than a cache-fill plus a second blit.
+        mov.l #$20000000+SuperPaletteState,r0
+        mov.l @r0,r0
+        tst r0,r0
+        bf RotationCacheExit
         mov.l #LevelLayout,r0
         mov.l @r0,r0
         cmp/eq #4,r0

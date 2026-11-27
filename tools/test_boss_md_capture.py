@@ -10,7 +10,7 @@ import hashlib,json,os,struct,subprocess,sys,traceback
 from pathlib import Path
 from functools import lru_cache
 import test_sound as em
-from test_32x_sonic import address
+from test_32x_sonic import address,rom_bytes,patch_rom,diagnostic_rom_address,wait_mapped_title
 from test_level_entry import request_stage
 from boss_md_abi import md_stream_offset
 address=lru_cache(None)(address)
@@ -41,18 +41,19 @@ def stream_irq_image(rom):
     def end_rts(name):
         tail=listing.split(name+':',1)[1]
         return int(re.search(r'^([0-9A-F]{8})\s+4E75\b',tail,re.M)[1],16)+2
-    ranges=[(address(n),end_rts(n))for n in('World_StreamPackedRow','World_StreamPackedColumn','BBZ_StreamPackedRowNative','BBZ_StreamTileColumnNative','MM_StreamPackedRow','MM_StreamPackedColumn','AA_CaptureFullBackgroundRow')]
+    ranges=[(address(n),end_rts(n))for n in('World_StreamPackedRow','World_StreamPackedColumn','BBZ_StreamPackedRowNative','BBZ_StreamTileColumnNative','MM_StreamPackedRow','MM_StreamPackedColumn','AA_CaptureFullBackgroundRow','MM_AnimateEarly')]
     calls=[];buses=[]
     targets={address('CBMD_TryVRAM'):'CBMD_TryVRAM'}
     for begin,end in ranges:
         for at in range(begin,end,2):
-            if rom[at:at+2]==bytes.fromhex('4eb9'):
-                target=struct.unpack_from('>I',rom,at+2)[0]
+            if rom_bytes(rom,at,2)==bytes.fromhex('4eb9'):
+                target=struct.unpack('>I',rom_bytes(rom,at+2,4))[0]
                 if target in targets:calls.append((at,target))
             for value in(0,0x100):
-                if rom[at:at+8]==struct.pack('>HHI',0x33fc,value,0xa11100):buses.append((at,value))
+                if rom_bytes(rom,at,8)==struct.pack('>HHI',0x33fc,value,0xa11100):buses.append((at,value))
     calls=sorted(set(calls));buses=sorted(set(buses));assert buses
-    source=' org $95000\n'
+    hook=diagnostic_rom_address(offset=0x800,size=0x400,legacy=0x95000)
+    source=f' org ${hook:X}\n'
     for target,name in targets.items():
         source+=f'''IRQ_{name}:
  move.w sr,-(sp)
@@ -106,20 +107,20 @@ Inactive_{name}:rts
     stem.with_suffix('.asm').write_text(source)
     p=subprocess.run([str(ROOT/'asm68k.exe'),'/p','/o','ae-',str(stem.with_suffix('.asm'))+','+str(stem.with_suffix('.bin'))+',,'+str(stem.with_suffix('.lst'))],capture_output=True)
     assert not p.returncode,p.stdout+p.stderr
-    code=stem.with_suffix('.bin').read_bytes();assert len(code)<0xc00
+    code=stem.with_suffix('.bin').read_bytes();assert len(code)<0x400
     symbols=stem.with_suffix('.lst').read_text()
     def sym(n):return int(re.search(r'^([0-9A-F]{8})[^\n]*\b'+n+':',symbols,re.M)[1],16)
-    image=bytearray(rom);assert image[0x95000:0x95000+len(code)]==b'\xff'*len(code)
-    image[0x95000:0x95000+len(code)]=code
+    image=bytearray(rom);assert rom_bytes(image,hook,len(code))==b'\xff'*len(code)
+    patch_rom(image,hook,code)
     if os.environ.get('BOSS_MD_STREAM_IRQ')!='bus':
         target=address('CBMD_TryVRAM')
-        assert image[target:target+2]==bytes.fromhex('6100')and image[target+4]==0x66
-        image[target:target+6]=struct.pack('>HI',0x4ef9,sym('IRQ_CBMD_TryVRAM'))
+        assert rom_bytes(image,target,2)==bytes.fromhex('6100')and rom_bytes(image,target+4,1)==b'\x66'
+        patch_rom(image,target,struct.pack('>HI',0x4ef9,sym('IRQ_CBMD_TryVRAM')))
     if os.environ.get('BOSS_MD_STREAM_IRQ')!='calls':
         for at,value in buses:
-            if os.environ.get('BOSS_MD_FORCE_BUS_NEGATIVE')and value==0x100 and image[at-2]==0x67:
-                image[at-2:at]=bytes.fromhex('4e71')
-            image[at:at+8]=struct.pack('>HIH',0x4eb9,sym('Bus_'+str(value)),0x4e71)
+            if os.environ.get('BOSS_MD_FORCE_BUS_NEGATIVE')and value==0x100 and rom_bytes(image,at-2,1)==b'\x67':
+                patch_rom(image,at-2,bytes.fromhex('4e71'))
+            patch_rom(image,at,struct.pack('>HIH',0x4eb9,sym('Bus_'+str(value)),0x4e71))
     struct.pack_into('>H',image,0x18e,sum(struct.unpack('>'+str((len(image)-512)//2)+'H',image[512:]))&65535)
     return bytes(image)
 
@@ -132,7 +133,7 @@ def main(encounter):
     overflow=int(os.environ['BOSS_MD_CAPTURE_OVERFLOW_ADDRESS'],0)
     em.test_rom=lambda:stream_irq_image(rom)if os.environ.get('BOSS_MD_STREAM_IRQ')else rom
     c=em.Core(ROOT/'tools/32x/picodrive_libretro.dll',region='auto')
-    c.run(720);c.buttons.add(3);c.run(2);c.buttons.clear();c.run(480)
+    c.run(720);wait_mapped_title(c);c.buttons.add(3);c.run(2);c.buttons.clear();c.run(480)
     c.word(0xff84,1);c.byte(0xff97,0);c.byte(0xffe3,0);c.word(0xfff6,0)
     for a in(0xff86,0xff8e,0xff90,0xff98,0xffd6,0xffe8):c.word(a,2)
     c.word(0xff00,0);c.byte(0xffcd,0)
@@ -236,7 +237,7 @@ Stopped: bra.s Stopped
             if scroll_flags:assert c.word(0x7f70)>0,('Forced stream never reached IRQ observer',encounter,scroll_flags)
     def observe():
         state=chunks(save())
-        return dict(vram=state[3],cram=state[5],vsram=state[6],registers=state[8][:32],
+        result=dict(vram=state[3],cram=state[5],vsram=state[6],registers=state[8][:32],
                     cameras=memory(0xf700,0x60),animation=memory(0xf780,0x80),
                     boss_work=memory(0x9e80,0x80),source_context=memory(0xa240,0x180),
                     vdp_workspace=memory(0xf640,0x40),
@@ -245,6 +246,8 @@ Stopped: bra.s Stopped
                     hscroll_source=memory(address('v_hscrolltablebuffer'),896),
                     sprite_source=memory(address('v_spritetablebuffer'),640),
                     frame_counter=memory(0xfe04,2),source_chunks=memory(0x6000,0x1b80))
+        if os.environ.get('BOSS_MD_MM_PENDING'):result['mm_motion']=memory(address('v_mm_motion'),0x40)
+        return result
     rows=[];payloads=peak_slot_bytes=0
     # Different points in the live attack sequence, plus real player input.
     cases=[(advance,buttons,0)for advance,buttons in((0,()),(30,(7,)),(90,(6,)),(180,(0,)),(300,()),(600,()),(900,(7,)),(1200,()),(1800,()))]
@@ -259,6 +262,11 @@ Stopped: bra.s Stopped
             # These legacy buffers overlay live boss actor RAM. Preserve the
             # real source bytes rather than replacing gameplay ownership.
             for bit,name in enumerate(('f_dustgfx','f_tailsgfx','f_tailgfx','f_sonframechg')):c.byte(address(name),(int(os.environ.get('BOSS_MD_ART_MASK','7'))>>bit)&1)
+        if os.environ.get('BOSS_MD_MM_PENDING'):
+            c.word(address('v_mm_motion')+0x1e,16)
+            for offset,name in((0,'v_bgscreenposx'),(4,'v_bgscreenposy')):
+                at=address(name);dest=address('v_bbz_redraw_camera')+offset
+                c.word(dest,c.word(at));c.word(dest+2,c.word(at+2))
         initial=save();results=[];debug=[]
         modes=(0,2)if os.environ.get('BOSS_MD_MAIN_PRODUCER')and os.environ.get('BOSS_MD_NATIVE_ART')else((0,1,2)if os.environ.get('BOSS_MD_MAIN_PRODUCER')else(0,1))
         # Direct legacy DMA is phase-sensitive to observer overhead. Its
@@ -273,6 +281,7 @@ Stopped: bra.s Stopped
             c.buttons.update(buttons)
             c.word(0xd034,127);c.word(0xd4d4,123);invoke(mode==2)
             c.buttons.clear()
+            if os.environ.get('BOSS_MD_MM_PENDING'):assert c.word(address('v_mm_motion')+0x1e)==15,('Pending MM row did not execute exactly once',mode)
             writes=c.word(count);failed=c.word(overflow)
             if mode==2 and os.environ.get('BOSS_MD_EXPECT_OVERFLOW'):
                 assert failed,('Expected bounded capture rejection',encounter,advance)
@@ -313,6 +322,7 @@ Stopped: bra.s Stopped
                 native_art_mask=int(os.environ['BOSS_MD_ART_MASK'])if'BOSS_MD_ART_MASK'in os.environ else None,
                 stream_IRQ_observer=bool(os.environ.get('BOSS_MD_STREAM_IRQ')),
                 comparison_reference='original captured IRQ producer'if os.environ.get('BOSS_MD_STREAM_IRQ')else'original direct VBlank producer',
+                forced_pending_MM_row=bool(os.environ.get('BOSS_MD_MM_PENDING')),
                 performance_verified=False)
     suffix='-main'if os.environ.get('BOSS_MD_MAIN_PRODUCER')else''
     if os.environ.get('BOSS_MD_NATIVE_ART'):suffix+='-art-'+os.environ.get('BOSS_MD_ART_MASK','7')

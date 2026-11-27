@@ -10,7 +10,9 @@ import test_sound as em
 from test_32x_sonic import address
 from test_level_entry import request_stage
 R=Path(__file__).resolve().parents[1]
-WORK=0x7d50;VERSION=0x7d70
+# Diagnostic-only FF7D80..7DA7; production BBZ keys own FF7D50..7D77.
+from boss_diagnostic_scratch import seed_canaries, check_canaries
+WORK=0x7d84;VERSION=0x7da4
 
 def patch(original):
  image=bytearray(original);base=0x95000
@@ -21,11 +23,11 @@ def patch(original):
  move.b #8,($FFFFF62A).w
  move.w sr,-(sp)
  movem.l d0-d4/a0-a1,-(sp)
- lea ($FFFF7D50).l,a0
+ lea ($FFFF7D84).l,a0
  move.w ($FFFFFE04).w,d0
  cmp.w (a0),d0
  beq.w checkReady
- addq.w #1,($FFFF7D70).l
+ addq.w #1,($FFFF7DA4).l
  move.w d0,(a0)
  move.w ($FFFFFE0E).w,2(a0)
  move.w ($C00008).l,4(a0)
@@ -64,7 +66,7 @@ next:
  lea ($FFFF4E00).l,a1
  dbf d4,scan
 initialized:
- addq.w #1,($FFFF7D70).l
+ addq.w #1,($FFFF7DA4).l
 checkReady:
  tst.w 8(a0)
  beq.s done
@@ -82,12 +84,12 @@ checkReady:
  andi.w #$E,d2
  cmp.w d1,d2
  bne.s done
- addq.w #1,($FFFF7D70).l
+ addq.w #1,($FFFF7DA4).l
  move.w ($C00008).l,6(a0)
  move.w d0,16(a0)
  move.w ($FFFFFE0E).w,26(a0)
  move.w ($A1518A).l,30(a0)
- addq.w #1,($FFFF7D70).l
+ addq.w #1,($FFFF7DA4).l
 done:
  movem.l (sp)+,d0-d4/a0-a1
  move.w (sp)+,ccr
@@ -122,6 +124,7 @@ def main(encounter,frames=1800,busy=False):
   if c.word(0x7b82)==2 and c.word(0x7bae) and ((c.word(0x7bb4)<<16)|c.word(0x7bb6))>=120:break
  else:raise AssertionError('Pipeline did not prime')
  for i in range(0x24):c.byte(WORK+i,0)
+ seed_canaries(c)
  c.word(WORK,65535);observed={};ring=address('RingLoss');native_start=c.word(0xfe04)
  def pointer(a):return c.word(a)<<16|c.word(a+2)
  for frame in range(frames):
@@ -136,6 +139,7 @@ def main(encounter,frames=1800,busy=False):
   words=[c.word(WORK+i*2)for i in range(16)]
   if words[0]==65535 or c.word(VERSION)!=version:continue
   observed[words[0]]=words
+ check_canaries(c)
  eligible=[w for w in observed.values()if w[4]]
  hits=[w for w in eligible if w[3]!=65535]
  early=[w for w in hits if (w[3]>>8)<220 and not(w[15]&0x8000) and w[1]==w[13]]

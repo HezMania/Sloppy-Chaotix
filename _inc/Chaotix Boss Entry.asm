@@ -8,6 +8,9 @@ CB_GetBounds:
         add.w d0,d0
         lea CB_BoundsTable(pc),a0
         movea.l (a0,d0.w),a0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         rts
 CB_GetStart:
         moveq #0,d0
@@ -17,6 +20,9 @@ CB_GetStart:
         add.w d0,d0
         lea CB_StartTable(pc),a1
         movea.l (a1,d0.w),a1
+        if Hybrid32X
+        jsr (Mars_MapA1).l
+        endc
         rts
 CB_GetObjectList:
         moveq #0,d0
@@ -46,9 +52,10 @@ CB_BBZ_Bounds: dc.w 4,$E00,$E00,$3B0,$430,$60
 CB_BBZ_Start: dc.w $EA0,$400
 CB_AA_Bounds: dc.w 4,$DE0,$DE0,$1B0,$1B0,$60
 CB_AA_Start: dc.w $E80,$230
-; Retail World roulette camera and the original sub_8A7DA4 player staging.
+; Retail sub_8A7DA4 passes BC as feet Y to sub_8B4B5E, which subtracts
+; the player's standing radius. Native start records use center Y.
 CB_Selector_Bounds: dc.w 4,$B00,$B00,0,0,$60
-CB_Selector_Start: dc.w $B38,$BC
+CB_Selector_Start: dc.w $B38,$BC-$13
 
 ; Native runtime type remains the existing formerly-unused BossSpikeball ID.
 ; Root initialization reads v_egg_encounter to choose the original controller.

@@ -21,6 +21,14 @@ Sonic_Jump:
 		move.w	#$380,d2
 
 loc_1341C:
+        jsr (Super_IsActor).l
+        tst.b d0
+        beq.s @superJumpReady
+        move.w #$800,d2
+        btst #6,obStatus(a0)
+        beq.s @superJumpReady
+        move.w #$380,d2
+@superJumpReady:
         if Hybrid32X
         cmpi.w #4,(v_playermode).w
         blo.s @characterReady

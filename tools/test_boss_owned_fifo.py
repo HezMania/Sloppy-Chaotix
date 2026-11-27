@@ -41,10 +41,15 @@ done:moveq #0,d0
  lea ($FFFF3C00).l,a0
  jsr PLACEHOLDER_COPY
  rts
+ org $FFFFA740
+ moveq #0,d0
+ move.b ($A15107).l,d0
+ rts
 '''.replace('PLACEHOLDER_COPY',f'(${f.address("BPN_CopyPoses"):X}).l'))
  r=subprocess.run([str(R/'asm68k.exe'),'/p','/o','ae-',str(stem.with_suffix('.asm'))+','+str(stem.with_suffix('.bin'))],capture_output=True);assert not r.returncode,r.stdout+r.stderr
  for i,b in enumerate(stem.with_suffix('.bin').read_bytes()):c.byte(0xa680+i,b)
- oldlookup=f.address;f.address=lambda label:({'TestIO':0xffffa680,'TestCopy':0xffffa6d0}[label] if label in('TestIO','TestCopy')else oldlookup(label))
+ oldlookup=f.address;f.address=lambda label:({'TestIO':0xffffa680,'TestCopy':0xffffa6d0,'ReadDREQ':0xffffa740}[label] if label in('TestIO','TestCopy','ReadDREQ')else oldlookup(label))
+ rv0=0x880000<=oldlookup('BPN_FifoBegin')<0x900000
  def cmd(command,words=(0,0,0,0,0,0)):
   for i,w in enumerate(words):c.word(0xa700+i*2,w)
   c.word(0xa70c,command);assert n.call('TestIO')[0]==0,('Command ACK',hex(command))
@@ -87,9 +92,11 @@ done:moveq #0,d0
   if count==0:cmd(0x6005);calls=0
   else:
    c.word(0x7bec,0);n.call('BPN_FifoBegin',a2=0x3c00)
+   if rv0:assert n.call('ReadDREQ')[0]&1==0,'FIFO switched fixed ROM execution out of RV0'
    calls=0
    while c.word(0x7be6) and calls<12:n.call('BPN_FifoStep');calls+=1
    assert not c.word(0x7be6) and not c.word(0x7bac),('FIFO pending',count,c.word(0x7be6),c.word(0x7be0))
+   if rv0:assert n.call('ReadDREQ')[0]&1==0,'FIFO completion did not retain RV0'
   after=ram()
   assert take(after)==expected,('All768 byte parity',count,[(i,a,b)for i,(a,b)in enumerate(zip(take(after),expected))if a!=b][:8])
   assert rd(after,'ObjectCommittedCount')==count+(count&1)
@@ -138,7 +145,7 @@ done:moveq #0,d0
   assert not c.word(0x7b82) and not c.word(0xf5aa)
   assert ram()[labels['ObjectFrame']:labels['ObjectFrame']+768]==frame
   partial.append(dict(count=count,paused_video_frames=12,finish_then_cancel=cancel,step_calls=calls+1,paused_DMA=paused_dma,completed_DMA=dict(last_dma)))
- report=dict(passed=True,NativeReady=bool(ready),FifoStep_GPR_preserved=True,rom_sha256=hashlib.sha256(n.image).hexdigest(),all_counts=129,actual_producer_copy_and_preseal_padding=True,full_ticket_epoch_rejections=identity_rejections,all768_committed_bytes=True,pair_count_odd_padding=True,full768_frame_canary=True,partial=partial,actual_68000_SH2=True,hardware_FIFO_configuration_follows_manual=True,physical_hardware_not_tested=True,serialization_correctness_only=True,NTSC_not_established=True)
+ report=dict(passed=True,RV0_policy_checked=rv0,NativeReady=bool(ready),FifoStep_GPR_preserved=True,rom_sha256=hashlib.sha256(n.image).hexdigest(),all_counts=129,actual_producer_copy_and_preseal_padding=True,full_ticket_epoch_rejections=identity_rejections,all768_committed_bytes=True,pair_count_odd_padding=True,full768_frame_canary=True,partial=partial,actual_68000_SH2=True,hardware_FIFO_configuration_follows_manual=True,physical_hardware_not_tested=True,serialization_correctness_only=True,NTSC_not_established=True)
  (R/f'32x/generated/test-boss-owned-fifo-{report["rom_sha256"][:8]}-ready{int(bool(ready))}.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report),flush=True)
 if __name__=='__main__':
  try:main();sys.stdout.flush();os._exit(0)

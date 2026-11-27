@@ -5,21 +5,22 @@ disabled only in this stationary pixel fixture; this establishes no timing pass.
 """
 import hashlib,json,os,re,struct,subprocess,sys,traceback
 import test_egg_barrier as t
+from test_32x_sonic import patch_rom,physical_rom_offset,wait_mapped_title
 from test_ring_loss import RenderState
 from test_level_entry import request_stage
 
 CASES={'bbz':(2,0x204),'ssz':(3,0x304),'aa':(4,0x404),'cttz':(5,0x604),'final':(6,0x800),'kai':(7,0x800)}
 
 def open_fixture(name, original_rect_reference=True):
-    image=bytearray(t.ROM.read_bytes());struct.pack_into('>HI',image,t.addr('CB_Actor'),0x4ef9,0xffffa300)
+    image=bytearray(t.ROM.read_bytes());patch_rom(image,t.addr('CB_Actor'),struct.pack('>HI',0x4ef9,0xffffa300))
     alias=re.search(r'^([0-9A-F]{8})[^\n]*\bCB_SSZPanelActor:',t.LIST.read_text(),re.M)
-    if alias:struct.pack_into('>HI',image,int(alias[1],16),0x4ef9,0xffffa300)
+    if alias:patch_rom(image,t.addr('CB_SSZPanelActor'),struct.pack('>HI',0x4ef9,0xffffa300))
     listing=t.Path(os.environ['ENGINE_TEST_SH2_LISTING']).read_text()
     discard=int(re.search(r'^([0-9A-F]+)[^\n]*\bFrameStillCurrent:',listing,re.M)[1],16)
-    at=0xa0000+discard-0x06000000;image[at:at+6]=bytes.fromhex('e001000b0009')
+    at=physical_rom_offset(t.addr('Mars_SH2Program'),image=image,size=discard-0x06000000+6)+discard-0x06000000;image[at:at+6]=bytes.fromhex('e001000b0009')
     struct.pack_into('>H',image,0x18e,sum(struct.unpack('>'+str((len(image)-512)//2)+'H',image[512:]))&65535)
     t.em.test_rom=lambda:bytes(image);c=t.em.Core(t.ROOT/'tools/32x/picodrive_libretro.dll',region='auto')
-    c.run(720);t.press(c,3);c.run(480);c.word(0xa300,0x4e75)
+    c.run(720);wait_mapped_title(c);t.press(c,3);c.run(480);c.word(0xa300,0x4e75)
     encounter,stage=CASES[name]
     for a in(0xff86,0xff8e,0xff90,0xff98,0xffd6,0xffe8):c.word(a,2)
     c.byte(0xffcd,0);c.word(0xff00,0)

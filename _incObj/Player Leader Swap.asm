@@ -2,6 +2,7 @@
 ; The configured pairing and resident graphics bank never change in gameplay.
 ; Called once before ExecuteObjects, never halfway through either actor.
 Players_CheckLeaderSwap:
+        jsr (Super_Frame).l
         jsr (Players_CheckDeathTakeover).l
         cmpi.b #id_Level,(v_gamemode).w
         bne.w @done

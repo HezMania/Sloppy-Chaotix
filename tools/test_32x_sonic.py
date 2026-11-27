@@ -8,6 +8,7 @@ import struct
 import subprocess
 import sys
 import traceback
+from collections import Counter
 import test_sound as emulator
 from png_indexed import read
 from build_32x_sonic import REMOVED, tails_art_sources, nemesis
@@ -24,6 +25,72 @@ def address(label):
     assert match,label
     equate=re.match(r'^[0-9A-F]{8}\s+=([0-9A-F]+)',match[0])
     return int(equate[1] if equate else match[1],16)
+
+
+def physical_rom_offset(cpu_address, *, image=None, size=0):
+    """Resolve a fixed 68000 code/data address to its cartridge file offset.
+
+    Listing addresses remain runtime addresses for JSR/PC/object callbacks.
+    The enabled32X fixed mirror880000..8FFFFF aliases physical0..7FFFF.
+    A900000 bank-window pointer cannot identify a file offset without selector
+    ownership and is deliberately rejected. Legacy physical labels remain valid.
+    """
+    value=address(cpu_address) if isinstance(cpu_address,str) else cpu_address
+    assert isinstance(value,int) and 0<=value<=0xFFFFFF,('Invalid ROM address',value)
+    assert isinstance(size,int) and size>=0,('Invalid ROM size',size)
+    if 0x880000<=value<0x900000:
+        offset=value-0x880000
+        assert offset+size<=0x80000,('Fixed mirror span crosses bank window',hex(value),size)
+    else:
+        assert value<0x400000,('Ambiguous banked or non-ROM address',hex(value))
+        offset=value
+        assert offset+size<=0x400000,('Cartridge span out of bounds',hex(value),size)
+    if image is not None:assert offset+size<=len(image),('ROM file span out of bounds',hex(value),size,len(image))
+    return offset
+
+
+def rom_bytes(image,cpu_address,size):
+    offset=physical_rom_offset(cpu_address,image=image,size=size)
+    return bytes(image[offset:offset+size])
+
+
+def patch_rom(image,cpu_address,payload):
+    payload=bytes(payload);offset=physical_rom_offset(cpu_address,image=image,size=len(payload))
+    before=len(image);image[offset:offset+len(payload)]=payload
+    assert len(image)==before,'ROM patch changed the cartridge size'
+
+
+def pack_rom(fmt,image,cpu_address,*values):
+    patch_rom(image,cpu_address,struct.pack(fmt,*values))
+
+
+def diagnostic_rom_address(*,offset=0,size=512,legacy=0x95000,override_env=None,symbol_lookup=None):
+    """Use only the allocator-exported fixed diagnostic reservation on RV0."""
+    lookup=symbol_lookup or address
+    mapped=0x880000<=lookup('Mars_VBlank')<0x900000
+    override=os.environ.get(override_env) if override_env else None
+    if not mapped:return int(override,0) if override else legacy
+    start=lookup('RuntimeDiagnosticStart');end=lookup('RuntimeDiagnosticEnd')
+    # Allocators may explicitly export physical boundaries or CPU aliases.
+    if 0<=start<end<=0x80000:start+=0x880000;end+=0x880000
+    assert 0x880000<=start<end<=0x900000,('Invalid fixed diagnostic reservation',hex(start),hex(end))
+    result=int(override,0) if override else start+offset
+    assert offset>=0 and size>0 and start<=result and result+size<=end,('Diagnostic span outside owned reservation',hex(result),size,hex(start),hex(end))
+    return result
+
+
+def wait_mapped_title(core,limit=1800):
+    """Wait for actual title readiness after the RV0 full-cartridge checksum."""
+    if not 0x880000<=address('Mars_VBlank')<0x900000:return 0
+    for frame in range(limit+1):
+        if core.byte(0xf600)==4:
+            # Mode is assigned before title art/fade/input setup completes.
+            # This boot-only settle precedes every measurement window.
+            core.run(120)
+            assert core.byte(0xf600)==4,'Title exited before test input'
+            return frame+120
+        if frame<limit:core.run(1)
+    raise AssertionError(('Mapped ROM did not reach title',limit,core.byte(0xf600)))
 
 
 def pixels(core):
@@ -74,6 +141,32 @@ def verify_motion_sync(core,display,palette,sonic_source,sonic_anchor):
               (actor or value in palette or templates[1][actor][y][x] in palette) and
               (actor!=2 or abs(x-128)<12 or abs(x-240)<12)]
              for actor,band in enumerate(templates[0])]
+    # Map_Poi frame0 is the supplied two-tile100-point glyph at(-8,-4).
+    # Vote only on its nontransparent source pixels: animated scenery inside
+    # a template-difference rectangle can otherwise outvote this small marker.
+    point_art=nemesis((ROOT/'artnem/Points.bin').read_bytes())
+    marker_indices=[];marker_color_samples={}
+    for tile in range(2):
+        for sy in range(8):
+            for sx in range(8):
+                byte=point_art[tile*32+sy*4+sx//2]
+                index=(byte>>(0 if sx&1 else 4))&15
+                if not index:continue
+                dx,dy=tile*8+sx-8,sy-4
+                # The second reference follows16 settling frames; the first
+                # may precede completion of the original Points PLC upload.
+                values=[templates[1][2][24+dy-13][240+dx]]
+                marker_color_samples.setdefault(index,[]).extend(values)
+                marker_indices.append((dx,dy,index))
+    # A native priority sprite can be partially covered by an original32X
+    # object. Infer each source palette index from its modal reference color,
+    # retaining ALL opaque source pixels in the live vote and visibility test.
+    marker_colors={index:Counter(values).most_common(1)[0][0]for index,values in marker_color_samples.items()}
+    marker_support=[(dx,dy,marker_colors[index])for dx,dy,index in marker_indices]
+    assert len(marker_support)>=64,'Motion fixture has insufficient original native marker support'
+    for i,x in ((1,240),):
+        errors=sum(templates[i][2][24+dy-13][x+dx]!=color for dx,dy,color in marker_support)
+        assert errors<len(marker_support)//3,('Native marker reference lacks original glyph support',hex(core.word(0xfe10)),i,errors,len(marker_support),core.byte(marker+0x22),marker_colors)
 
     # Alternate positions from Sonic's object callback so both actors move in
     # the same native update, independent of where retro_run stops the CPUs.
@@ -87,6 +180,12 @@ def verify_motion_sync(core,display,palette,sonic_source,sonic_anchor):
         0x31c0,tails+16,      # move.w d0,(Tails+obX).w
         0x31c0,marker+16,     # move.w d0,(marker+obX).w
         0x4ef9,display)       # jmp DisplaySprite
+    if os.environ.get('PLAYER_SYNC_PHASE_NEGATIVE')=='1':
+        needle=struct.pack('>HH',0x31c0,marker+16)
+        assert code.count(needle)==1
+        opposite=struct.pack('>6H',0x9078,0xf700,0x0a40,112,0xd078,0xf700)
+        code=code.replace(needle,opposite+needle)
+        assert len(code)<=64,'Negative marker callback exceeds fixture scratch'
     for offset,value in enumerate(code):core.byte(0xf5c0+offset,value)
     core.word(sonic,0xff)
     core.word(sonic+2,0xf5c0)
@@ -120,10 +219,12 @@ def verify_motion_sync(core,display,palette,sonic_source,sonic_anchor):
     assert len(sonic_support)>100,'Motion fixture has no meaningful Sonic sprite support'
     previous=None
     max_tail_error=0
+    phase_trace=[]
     for _ in range(24):
         core.run(1)
         image=bands()
         pair=[]
+        pair_errors=[]
         for actor,points in enumerate(samples):
             if actor==0:
                 errors=[sum(image[0][64+dy-38][x+dx]!=color for dx,dy,color in sonic_support)
@@ -143,18 +244,39 @@ def verify_motion_sync(core,display,palette,sonic_source,sonic_anchor):
                 assert min(errors)<len(tail_support)//3, ('Tails trails or missing pixels',errors)
                 max_tail_error=max(max_tail_error,min(errors))
             else:
-                errors=[sum(image[actor][y][x]!=template[actor][y][x] for x,y in points)
-                        for template in templates]
+                if os.environ.get('PLAYER_SYNC_LEGACY_MARKER')=='1':
+                    errors=[sum(image[actor][y][x]!=template[actor][y][x]for x,y in points)for template in templates]
+                else:
+                    errors=[sum(image[2][24+dy-13][x+dx]!=color for dx,dy,color in marker_support)for x in(128,240)]
+                    assert min(errors)<len(marker_support)//3,('Native marker trails or missing source pixels',errors)
+                    assert max(errors)>=len(marker_support)//3,('Native marker duplicated across both frames',errors)
             pair.append(errors.index(min(errors)))
+            pair_errors.append(errors)
         if not pair[0]==pair[1]==pair[2]:
             core.save_frame(str(ROOT/'TEMPfolder/player-sync-failure.png'))
             (ROOT/'TEMPfolder/player-sync-failure-ram.bin').write_bytes(bytes(core.byte(i)for i in range(65536)))
+        if os.environ.get('PLAYER_SYNC_TRACE'):
+            phase_trace.append(dict(pair=pair,classification_errors=pair_errors,native_frame=core.word(0xfe04),native_vblank=core.word(0xfe0e),
+                sequence=core.word(0xf58e),last_native_ACK=core.word(0xf584),earlypublished=core.word(0xf598),
+                actorX=[core.word(a+16)for a in(sonic,tails,marker)],stage=core.word(0xfe10),
+                wait_entry_HV_seq_ACK=[core.word(marker+0x30+i*2)for i in range(3)],
+                wait_exit_HV_seq_ACK=[core.word(marker+0x36+i*2)for i in range(3)],
+                consume_HV_frame_seq_ACK=[core.word(marker+0x3c+i*2)for i in range(4)],
+                sprite_upload_HV_frame=[core.word(marker+0x44+i*2)for i in range(2)]))
+            Path(os.environ['PLAYER_SYNC_TRACE']).write_text(json.dumps(phase_trace,indent=2)+'\n')
+            Path(os.environ['PLAYER_SYNC_TRACE']).with_name(Path(os.environ['PLAYER_SYNC_TRACE']).stem+f'-{core.word(0xfe10):04x}.json').write_text(json.dumps(phase_trace,indent=2)+'\n')
+            if not pair[0]==pair[1]==pair[2]:
+                core.dll.retro_serialize_size.restype=emulator.C.c_size_t
+                size=core.dll.retro_serialize_size();saved=emulator.C.create_string_buffer(size)
+                assert core.dll.retro_serialize(saved,size)
+                Path(os.environ['PLAYER_SYNC_TRACE']).with_suffix('.state').write_bytes(saved.raw)
         assert pair[0]==pair[1]==pair[2], ('Player sprites and native marker presented different frames',hex(core.word(0xfe10)),pair)
         assert pair[0]!=previous, 'Motion fixture repeated a displayed frame'
         previous=pair[0]
     core.word(marker,0)
     core.word(marker+2,0)
     return dict(zone=core.word(0xfe10),frames=24,sonic_sprite_support=len(sonic_support),tails_sprite_support=len(tail_support),
+                native_marker_source_support=len(marker_support),legacy_marker_classifier=os.environ.get('PLAYER_SYNC_LEGACY_MARKER')=='1',
                 tails_max_pixel_error=max_tail_error,exact_phase_and_alternation=True)
 
 
@@ -228,7 +350,7 @@ def scenario(region):
     core=emulator.Core(ROOT/'tools/32x/picodrive_libretro.dll',region=region)
     # This two-player rendering fixture must explicitly select Sonic and Tails;
     # the normal title-screen default is now Sonic alone.
-    core.run(720);core.word(0xff84,1);core.buttons.add(3);core.run(2);core.buttons.clear();core.run(480); __import__("test_level_entry").enter_stage(core,0)
+    core.run(720);__import__("test_32x_sonic").wait_mapped_title(core);core.word(0xff84,1);core.buttons.add(3);core.run(2);core.buttons.clear();core.run(480); __import__("test_level_entry").enter_stage(core,0)
     w,h,sheet,colors=read(ROOT/'artunc/Players/Sonic32X.png')
     frames=[bytes(4096) for _ in range(94)]
     for cell,i in enumerate(i for i in range(94) if i not in REMOVED):

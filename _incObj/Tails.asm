@@ -1,5 +1,6 @@
 ; Player selection and Sonic 2 Tails integration.
 Players_LevelInit:
+        jsr (Super_ResetLevel).l
         clr.b (v_blue_ring).w
         jsr (BBZ_LevelInit).l
         cmpi.b #id_AA,(v_zone).w
@@ -109,6 +110,7 @@ TailsFollower_Control:
         lsr (v_sonspeedacc).w
         lsr (v_sonspeeddec).w
 @waterSpeedReady:
+        jsr (Super_Physics).l
         move.w (v_pad2).w,(v_tailsinput).w
         tst.w (v_bbz_effects+10).w
         bne.w @capturedInput
@@ -130,6 +132,9 @@ TailsFollower_Control:
         tst.b $33(a0)
         bne.w @display
         if Hybrid32X
+        jsr (Super_Physics).l
+        tst.b d0
+        bne.w @display
         jsr (Knuckles_Physics).l
         tst.b d0
         bne.s @afterMovement
@@ -225,6 +230,9 @@ Tails_ReadDPLC:
         lsl.l #5,d0
         lea (Art_Tails).l,a1
         adda.l d0,a1
+        if Hybrid32X
+        jsr (Mars_MapA1).l
+        endc
 @tile:
         movem.l (a1)+,d0-d5/a4-a5
         movem.l d0-d5/a4-a5,(a3)
@@ -409,6 +417,12 @@ Obj05Ani_Directional: dc.b $FC,$49,$4A,$4B,$4C,$FF
         even
 
 Tails_Hurt:
+        jsr (Super_IsActor).l
+        tst.b d0
+        beq.s @ordinary
+        moveq #-1,d0
+        rts
+@ordinary:
         move.b #4,obRoutine(a0)
         bsr.w Sonic_ResetOnFloor
         clr.b obSpinDash(a0)
@@ -577,6 +591,9 @@ Dust_ReadDPLC:
         lsl.l #5,d0
         lea (Art_SpinDust).l,a1
         adda.l d0,a1
+        if Hybrid32X
+        jsr (Mars_MapA1).l
+        endc
 @tile:
         movem.l (a1)+,d0-d5/a4-a5
         movem.l d0-d5/a4-a5,(a3)

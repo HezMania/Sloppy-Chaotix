@@ -9,6 +9,7 @@ from test_level_entry import enter_stage
 ROOT=Path(__file__).resolve().parents[1];address=lru_cache(None)(lookup)
 def main(choice,time,leader=0,kind="pair"):
  rom=Path(os.environ['ENGINE_TEST_ROM']);em.test_rom=lambda:rom.read_bytes();c=em.Core(ROOT/'tools/32x/picodrive_libretro.dll');c.run(720)
+ __import__('test_32x_sonic').wait_mapped_title(c)
  c.buttons.add(3);c.run(2);c.buttons.clear();c.run(480)
  c.word(0xffe8,time);c.word(0xfe02,1);c.run(480)
 
@@ -20,8 +21,11 @@ def main(choice,time,leader=0,kind="pair"):
   c.word(0xff84,5 if 2 in(initial_leader,initial_follower)else 3 if initial_leader==1 else 1)
   enter_stage(c,0x800)
   if kind=="swap":
+   c.word(0xf700,1552);seed_grounded_spawn(c,1712,169)
    c.word(0xf500,6);c.word(0xd4b0,1744);c.word(0xd4b4,169);c.word(0xd4d4,0)
+   c.run(8);previous_channel=c.byte(0xd02c)
    c.buttons.add(1);c.run(2);c.buttons.clear();c.run(2)
+   assert c.byte(0xd02c)!=previous_channel,'On-screen swap failed'
  c.word(0xf700,1552);seed_grounded_spawn(c,1712,169);c.run(40)
  ptr=lambda a:c.word(a)<<16|c.word(a+2)
  root=next(a for a in range(0xd940,0xf500,74)if ptr(a)==address('World_Obj274')and c.byte(a+0x2c)==0x48)

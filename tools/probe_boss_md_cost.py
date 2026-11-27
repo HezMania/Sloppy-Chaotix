@@ -6,6 +6,8 @@ from test_32x_sonic import address
 from test_level_entry import request_stage
 from boss_md_abi import md_stream_offset
 R=Path(__file__).resolve().parents[1]
+# Diagnostic-only FF7D80..7DA7; production BBZ keys own FF7D50..7D77.
+from boss_diagnostic_scratch import seed_canaries, check_canaries
 def main(enc,frames=600):
  path=Path(os.environ['ENGINE_TEST_ROM']);original=path.read_bytes();rom=bytearray(original);base=int(os.environ.get('BOSS_MD_COST_BASE','0x95000'),0)
  assert rom[base:base+512]==b'\xff'*512
@@ -16,14 +18,14 @@ def main(enc,frames=600):
   assert sites,(label,sites)
   text+=f'''W{i}:
  move.w sr,-(sp)
- move.w ($C00008).l,($FF7D50+{i*4}).l
+ move.w ($C00008).l,($FF7D84+{i*4}).l
  move.w (sp)+,sr
  jsr (${target:X}).l
  move.w sr,-(sp)
- move.w ($C00008).l,($FF7D52+{i*4}).l
+ move.w ($C00008).l,($FF7D86+{i*4}).l
 '''
-  if i==1:text+=' addq.w #1,($FF7D5C).l\n'
-  if i==2:text+=' move.l ($FF7D50).l,($FF7FF0).l\n move.l ($FF7D54).l,($FF7FF4).l\n move.l ($FF7D58).l,($FF7FF8).l\n move.w ($FF7D5C).l,($FF7FFE).l\n addq.w #1,($FF7FFC).l\n'
+  if i==1:text+=' addq.w #1,($FF7D90).l\n'
+  if i==2:text+=' move.l ($FF7D84).l,($FF7FF0).l\n move.l ($FF7D88).l,($FF7FF4).l\n move.l ($FF7D8C).l,($FF7FF8).l\n move.w ($FF7D90).l,($FF7FFE).l\n addq.w #1,($FF7FFC).l\n'
   text+=' move.w (sp)+,sr\n rts\n';patch.append(sites)
  stem=R/f'TEMPfolder/boss-md-cost-{enc}-{os.getpid()}';stem.with_suffix('.asm').write_text(text)
  p=subprocess.run([str(R/'asm68k.exe'),'/p','/o','ae-',f'{stem.with_suffix(".asm")},{stem.with_suffix(".bin")},,{stem.with_suffix(".lst")}'],capture_output=True);assert not p.returncode,p.stdout+p.stderr
@@ -60,6 +62,7 @@ def main(enc,frames=600):
    return delta+6 if av>=0xe5 and bv>=0xe5 else delta+256
   return delta+6 if av<=0xea and bv>0xea else delta
  # The repeated E5..EA interval has a further six-line ambiguity.
+ seed_canaries(c)
  prior=[c.word(0x7ffc),c.word(0x7ffe)];previous_capture=c.word(0x7d1a);rows=[];last_palette=None;palette_records=palette_unchanged=0
  for f in range(frames):
   c.word(0xd034,127);c.word(0xd4d4,123);c.run(1)
@@ -78,6 +81,7 @@ def main(enc,frames=600):
      pos+=8+(0 if length==65535 else length)
   if count[0]!=prior[0]:rows.append(dict(frame=f,captured=capture!=previous_capture,raw=stamps,begin_lines=elapsed(*stamps[:2]),producer_lines=elapsed(stamps[1],stamps[4]),end_lines=elapsed(*stamps[4:6]),total_lines=elapsed(stamps[0],stamps[5]),replay_lines=elapsed(*stamps[2:4])if count[1]!=prior[1]else None,used=[c.word(0x3c0c),c.word(0x4e0c)]))
   prior=count;previous_capture=capture
+ check_canaries(c)
  def stats(key):
   x=[r[key]for r in rows if r[key]is not None];return dict(samples=len(x),average=sum(x)/len(x)if x else None,minimum=min(x)if x else None,maximum=max(x)if x else None)
  report=dict(exact_palette_records=palette_records,exact_palette_unchanged=palette_unchanged,labels=labels,base_sha256=hashlib.sha256(original).hexdigest(),instrumented_sha256=hashlib.sha256(rom).hexdigest(),encounter=enc,frames=frames,stats={k:stats(k)for k in('begin_lines','producer_lines','end_lines','total_lines','replay_lines')},rows=rows,measurement_only=True,performance_acceptance=False)

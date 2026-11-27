@@ -86,7 +86,11 @@ BBZ_StreamPackedRowNative:
         move.b (a3,d0.w),d1
 @source:
         lsl.w #2,d1
-        movea.l (a2,d1.w),a0
+        movea.l a2,a0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
+        movea.l (a0,d1.w),a0
         jsr (Terrain_GetRowPair).l
         move.w d5,d0
         andi.w #$70,d0

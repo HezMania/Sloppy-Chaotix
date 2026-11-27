@@ -220,6 +220,9 @@ React_Monitor:
 ; ===========================================================================
 
 React_Enemy:
+        jsr (Super_IsActor).l
+        tst.b d0
+        bne.s @donthurtsonic
 		tst.b	(v_invinc).w	; is Sonic invincible?
 		bne.s	@donthurtsonic	; if yes, branch
 		cmpi.b	#id_Roll,obAnim(a0) ; is Sonic rolling/jumping?
@@ -292,6 +295,9 @@ React_Caterkiller:
 		bset	#7,obStatus(a1)
 
 React_ChkHurt:
+        jsr (Super_IsActor).l
+        tst.b d0
+        bne.s @isflashing
 		tst.b	(v_invinc).w	; is Sonic invincible?
 		beq.s	@notinvincible	; if not, branch
 
@@ -317,6 +323,12 @@ React_ChkHurt:
 
 
 HurtSonic:
+        jsr (Super_IsActor).l
+        tst.b d0
+        beq.s @ordinaryHurt
+        moveq #-1,d0
+        rts
+@ordinaryHurt:
         cmpa.w #v_tails,a0
         bne.s @main
         jmp (Tails_Hurt).l

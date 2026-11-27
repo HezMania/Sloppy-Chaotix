@@ -372,7 +372,6 @@ only FinishNativeReady reproduces a VSRAM mismatch, providing a causal negative
 control. All seven encounters also pass three actual cold/debug cycles each.
 These are correctness results; they do not supersede the timing failures.
 
-
 Latest candidate 2158D367 (`boss-cttz-circular.32x`) retains exact FIFO records,
 source collision high-water bounds and specialized steady SSZ panels. CTTZ
 source55 now uses the existing row encoding with repeated-row offsets; its
@@ -389,7 +388,6 @@ presentation, with zero exchange timeouts. Busy mode retains 38 actual collision
 candidates for each player and up to 45 native ring records. This improves the
 normal 1008/1007 result slightly but does not establish full-speed gameplay.
 New encounters remain release-disabled; the published ROM is unchanged.
-
 
 Diagnostic 25174F57 (`boss-main-md-credits-v2.32x`) extracts the custom3/5/7
 native visual producers into an interruptible, RAM-only main capture. Physical
@@ -415,3 +413,197 @@ Sonic/Tails runs are SSZ1135/1135, CTTZ994/993, Kai1705/1705; all fail. Their
 maximum hold is now one video, but absolute gameplay/presentation rate remains
 below the unchanged1798 minimum. Busy real ring candidates peak44/39/32 per
 primary player. No HUD/object exchange timeout or ticket mismatch was observed.
+
+## Recovered continuation record
+
+The committed architecture text above was recovered byte-for-byte from Git HEAD
+after an encoding failure truncated the working document. The continuation
+record below is reconstructed from immutable ROM/build proofs, the maintained
+working-status JSON, test logs and the startup results report. It preserves
+verified outcomes; it is not a claim to reproduce the lost uncommitted prose
+verbatim. Machine evidence remains in
+`32x/generated/boss-port-working-status.json`.
+
+### Current ownership and retained baseline
+
+The native frame slots remain FF3C00/FF4E00, stride1200 hex. The immutable
+GPU descriptor/pose prefix ends before400; MD command stream begins400 and has
+3584 bytes capacity. NativeReady permits main-owned capture independently of
+GPU receipt; original prefix ownership is retained until exact capture.
+Input/music and physical commit remain IRQ-owned. Main-capture in-progress
+protects capture globals across IRQ even when eligibility changes. Credits
+use the physical VBlank counter, consume only successful BeginUpdate and allow
+at most one accepted update per physical interval; no synthetic credit/drop.
+
+Diagnostic source ranges95000..95200 and95400..95800 remain separate from
+resident helper code95200..95400. DAC-tail code95800..96000 is guarded against
+SilentSampleEnd and original FF padding; source audio outside owned holes is
+byte-checked. The static native compound map remains96B30..96BF0; credit/FIFO
+code below97000 is independently bounded. No SH2 limit3F200 or stack bound was
+relaxed. Production menu/pipeline/main defaults remain off.
+
+Retained Sqrt82C53696 preserves the complete original loop with a44-byte
+leading-zero prologue at959C0..959EC. Its public integrated proof passes88443
+actual68000 cases including exhaustive16bit and32bit boundaries, all15 GPR/CCR.
+Its all14 strict matrix is TEMPfolder/ntsc-sqrt-matrix.json. Normal1/4/7 pass;
+every busy case fails unchanged thresholds. BBZ busy1683 improves E8711422 but
+is below1798. Players/source sync, HUD, paired CTTZ slopes600 and spring32-ring
+launch600 controls pass. This is not full NTSC acceptance.
+
+### Immutable candidate history
+
+These rows identify preserved build controls; their existence alone does not
+assert correctness or speed. Detailed later proof/rejection records in the
+working-status JSON and results reports take precedence over early pending
+notes.
+
+| Candidate | SHA256 | Shared bytes |
+|---|---|---|
+| TEMPfolder/boss-fifo-relocated.32x | `309ec06908a37c2568979ac15d9d7b1ade6164614d1cc040a8d733d62f5eb693` |  |
+| TEMPfolder/boss-fifo-payload-loop.32x | `c73accbb5ceea9f1816e97adec8adc11d74e024078e97f5bd190534ed28dbd6c` |  |
+| {'rom': 'TEMPfolder/boss-main-md-credits-v2.32x', 'sha256': '25174f576d78b4623f9499364432750b59532a645303a65eb2c2df0ab5ad1e3c', 'release_accepted': False, 'new_menu_enabled': False, 'main_capture_default_enabled': False, 'main_capture_diagnostic_flag': 'FF7D79', 'main_capture_scope': [3, 5, 7], 'shared_sh2_bytes': 258444, 'shared_sh2_limit': 258560, 'native_high': '3B1D00', 'archive_headroom_bytes': 42, 'new_native_code_range': '096C00..096D54', 'audio_ownership': 'Only guarded FF padding096C00..097000 reused; original music/PCM bytes elsewhere unchanged; diagnostic095000..095800 remains free'} | `25174f576d78b4623f9499364432750b59532a645303a65eb2c2df0ab5ad1e3c` |  |
+| TEMPfolder/boss-fifo-loop-original-gpu.32x | `8496e6fd28a891d95298acf732c4ce4d612d22be6b0442ceb0c1deb69d076eab` | 258444 |
+| TEMPfolder/boss-md-capture-adapters-v2.32x | `544726695082fab862ca503da94349ba1a4e6c7d9dcd29863832ae341b2dbf1b` | 258444 |
+| TEMPfolder/boss-mm-caller-capture-guard.32x | `fad0ea13c9cefa1464bff72b5c8fbe0e27fcf637170a2fbe9732818f29276495` | 258444 |
+| TEMPfolder/boss-main-all-seven.32x | `fb9ef2b65aab5c3d51455bea83faf38cb7dc975b838ef6a520eba68302cd0aee` | 258444 |
+| TEMPfolder/boss-cttz-body-word.32x | `b2370e30edecc5a539f0daca1e3208a377e975564c9b143dfdeed7b4fe560859` | 258444 |
+| TEMPfolder/boss-cttz-compound-offload.32x | `b5c41d291b6fcde27844c45f2a800f925a77cb7a01bd16a3b2048bcb09c871db` | 258476 |
+| TEMPfolder/boss-cttz-compound-full.32x | `5c4479ceec35a87fe25b4aeaf6f9e6150c6118591c4ae3bcff5943d861ffa505` | 258476 |
+| TEMPfolder/boss-compact-buckets.32x | `8cbd73cc2b50ba27c6ee2f55ca99f99956ab01c7fff30aa7d7e0680a13c188b1` | 258004 |
+| TEMPfolder/boss-cttz-dynamic-compounds.32x | `2f48450b8550c9de509b1cffa3d2a0c32f5601ee0bf406f88c953c86687f598f` | 258004 |
+| TEMPfolder/boss-cttz-lru.32x | `adec4dd5c0c8dd0b80509c3cde674c87ed10aa36fad5c6c34d90986faa1b14ad` | 258484 |
+| TEMPfolder/boss-cttz-lru-reset.32x | `6df3a6e7b6aba17d3a5a2ceb1384cbc032a7865fd6fb7f6f8210af605b515440` | 258480 |
+| TEMPfolder/boss-hw-early-clear.32x | `9b9211393345508eafa1cf0f59311db3f3f23c9a79fade20170bea0dca821536` | 258044 |
+| TEMPfolder/boss-hw-bound-clear.32x | `eabaab4585fd4a4377505a09adac3b8e64b2051f1016240ce696b9b81b032a61` | 258044 |
+| TEMPfolder/boss-egg-fifo-baseline.32x | `d25964d0c4f94d7975d3d493591e9254d7a7f770a5e104f68f12089402d13af8` | 258004 |
+| TEMPfolder/boss-ring-dirty-boxes.32x | `0591e70e52bffb5fd07448eb596bf5c5b29c21400caaed4e6c647b76aec9229d` | 258004 |
+| TEMPfolder/boss-bbz-dynamic-compounds.32x | `cdcea56be4f8e698eede1cc185966b1994d575f2b3c6ae0db2913d335d36e721` | 258008 |
+| TEMPfolder/boss-bbz-scroll-cache-ccr.32x | `a4bec5412f3c198c7a25a24c697297d8fd5dedb630d60ab606f6a97d3414875a` | 258008 |
+| TEMPfolder/boss-bbz-static-compounds.32x | `12f0652e58d50ec1993516e9777b30ab175c560ac57df2bc6af557f875112fe4` | 258008 |
+| TEMPfolder/boss-bbz-static-ten.32x | `f8852bf4f3e1b60498939c7e721fc06208fedab61b1d9008248859a0e7214f46` | 258008 |
+| TEMPfolder/boss-cttz-mirror-only.32x | `a05ca26d71d20d24974d9b4301dedca1531a615a55b9d7c1b94cf8d7813576f9` | 258008 |
+| TEMPfolder/boss-cttz-resident-purge.32x | `ab95fa17e9904bd200a418ad01f541a1095fca2e8c227e87bf5982995534b673` | 258008 |
+| TEMPfolder/boss-optimized-baseline.32x | `e871ecf2acc84256f06c79ceaa0e97db6ecda0139a62f5f5e443f45cf8365065` | 258008 |
+| TEMPfolder/boss-ssz-fixed-layout.32x | `45110d67c37afee1f52bc84d333c806a062960f12ddd709ebcb6404762b105c6` | 258008 |
+| TEMPfolder/bbz-partner-availability.32x | `b7e1bfd760c6158a4889b0f05f04e3463f491c1eabb9fdd74e0cf0cba5492f9d` | 258008 |
+
+### Confirmed continuation decisions
+
+- Compact4-byte bucket nodes retain128 entries and original source order/LIFO.
+  Shared producer and both readers were changed together; actual topology,
+  original-source and all7 COMM ownership proofs passed.
+- CTTZ and BBZ compound descriptors reserve exactly the original logical N
+  records. Two descriptor records plus zero-tag placeholders preserve wire
+  count, capacity, palette-pending and partial-draw fallback. Static catalogues
+  derive from original retail tuples and actual generated frame maps; known
+  dynamic tables are strictly whitelisted. Unknown tables retain native work.
+- BBZ static ID9 covers dominant original9D21B4 ten-part data; IDs0..7 are
+  original8B3464 suffixes and ID8 is the9D21D4 final pair. BBZ generated/sealed
+  Hscroll keys are epoch-owned and promote only successful MDReady/current
+  epoch streams. Corrected CCR/slot-epoch checks and original pixel/hardware
+  replay proofs passed. Reuse saves immutable command records, not parallax.
+- Native full-FIFO RingLoss append and mirrored-word CTTZ components were
+  independently proved before E871 combination. E871 ordinary controls and all7
+  COMM integration pass, but all busy strict cases fail. E871 normal1/4/7 pass.
+- Rejected controls remain archived: per-actor READY polling; adjacent SSZ panel
+  batching; LRU cache despite allocator/source proofs; hardware early clear;
+  ring dirty anchors; body-word encoding; resident-source purge; directPalette16
+  (F6B6 normal1474/busy1014 versus E8711472/1040); zero-word branch
+  (613E normal1487/busy1034 versus1472/1040). Performance is not inferred from
+  static correctness. F6B6 pose grid completed238/300;62 remain unverified.
+- SSZ static offload was implemented with24 retail catalogues/30 tuples,
+  owned-FIFO exact reservation and original-frame34 fallback. Native43464 cases
+  and rendering ownership proofs passed, but A29C/A1A3/4511 strict comparisons
+  exposed other-boss regressions. Final4511 BBZ busy1428 versus Sqrt1683 and
+  CTTZ1020 versus1040 outweighed SSZ1146 versus1142. All busy still fail.
+  Runtime hooks and AA/SSZ immutable funding changes were rolled back by whole
+  ROM identity to retained82C5. Standalone tools/catalogues/proofs remain.
+- Data-only funding63B4 deduplicated856B AA row limits and276B SSZ mono rows,
+  preserving offset formats/canvas. Expanded-table and source/geometry/default
+  Mode5 proofs passed; SSZ/AA strict counts matched E871. Funding was removed
+  with the rejected SSZ experiment, not because of an exactness failure.
+
+### Review preview and subsequent BBZ refinement
+
+Preview260E exposes all7 rows with EXPERIMENTAL heading and automatic owned
+Mode2/FIFO/Main after Configure. All7 fresh entry/retry without A pass; BBZ/CTTZ
+A permission and3 actual debug/resume rounds pass without test flag writes.
+Its normal1/3/4/7 pass strict, every busy fails. It remains a separate review
+artifact; it never replaced the published F964 ROM.
+
+B7E1 BBZ availability refinement excludes native follower routines6/8 from
+capture, preserving live/hurt and other encounters. Selected groups1/2/3 pass:
+10 availability cases; solo/paired8-hit defeat/hub; real contact death/retry/
+promotion; arena edges;3 debug cycles;100 bridge ownership cases;408 original
+pixel cases;104 geometry cases/7.45M pixels; all bank checks. No NTSC tests were
+selected for this refinement. NativeEnd3B1BF8/High3B1C00 leaves8 bytes padding.
+Separate083D experimental preview retains the original-art rendering payload.
+
+### Startup RV and cold-consume ownership correction
+
+Current7B17 startup preview and gates-off0BB2 base retain RV1 using DREQ1/5/1
+in both owned FIFO and legacy Mars_SendObjectBulk. Boot sets RV1; the AA DMA
+stub saves incoming control, ORs1 during DMA and restores it. No palette/artwork
+or resident-asset change. Native credit/FIFO end96FFE leaves2 bytes before the
+unchanged97000 limit; shared/private banks and audio match prior controls.
+
+During live boss cold intent (ModeRequest2, debug off), Mars_ConsumeFrame does
+not add legacy consumed4000 to the final even descriptor before Master capture
+validation, including the publication-to-ColdPhase1 IRQ window. The existing
+owned Mode2 exclusion remains; ordinary/no-request behavior is unchanged.
+No new RAM or render path is introduced.
+
+Actual Fusion evidence so far: bosses1 and2 live with player/HUD. BBZ saved
+GSX shows Owner4250/Mode2/phase0/Main1/fault0,429 native updates/captures and427
+presentations. This is startup progress, not speed/combat completion. The Fusion
+RV/MMIO extension offsets are not verified. Bosses3-7 and ares remain pending.
+The initially black boss2 image was stale/delayed; a later refresh was live.
+Disposable menu-only fixtures preserve original title/levelselect/debug latch/
+PlayLevel/startup drivers; eight whole instruction bytes and a74-byte helper in
+checked95000..9504A are their only code changes, plus checksum.
+
+Current detailed evidence: TEMPfolder/startup-fix-results.md. Production source
+defaults and base packing are restored. Primary sonic-engine.32x remains exact
+F96489E7C23EA4D7DB86F707E047A8FAE9C0D702C2D41FCD78FFCBF2E26E7FD3.
+Release false; no NTSC tests selected/run in this startup pass.
+
+## RAM handoff correction and partial emulator results
+
+ares found that RV1 written while executing mirror880800 unmaps the next
+instruction fetch. Boot already setting RV1 was not a complete safety argument.
+ED0DD32B now copies16 bytes to startup-onlyFF0000, executes the RV switch there,
+then jumps to low081C. Official1040-byte IP and all render assets/audio unchanged.
+Actual ares/Fusion validation on this new hash is pending. Prior7B17 Fusion1-4
+are live with players/HUD, but CTTZ5 stalls beforeHUD (GSX preserved);6 waits
+and7 remains unverified. See TEMPfolder/startup-fix-results.md. No NTSC tests.
+
+## Current startup validation:10E3 remains experimental
+
+All7 PicoDrive actualCPU/SH2 paired/solo lifecycle cases pass (14 cases), with
+63 debug round-trips,180 cold guard cases/real capture race, abandoned Drain
+positive and6 protected READY/ARM negatives, and6 resource checks. ActualFusion
+current10E3 bosses1/5 are live;5 time19GSX has fault0 and normalcreditwait.
+Current2/3/4/6/7 remain pending. Prior7B17 scene entry acrossall7 is separate
+from laterboss5game-overDrain failure. Ares10E3 explicitly FAILS firstVINT
+8802AE unmappedwithRV1. RAMhandoff retained, noarchitecturalRV0relocation
+thispass. No emulatorcompatibility/completion/NTSC claim. Full current report:
+TEMPfolder/startup-fix-results.md. PrimaryF964/defaultgates unchanged.
+
+
+## Current RV0 preview: 3F1D (24 November)
+
+The proper RV0 source-driven fixed-code layout supersedes the historical10E3
+RV1 approach. Current review ROM is TEMPfolder/boss-rv0-ssz-state-preview.32x,
+SHA256 3f1dfe3c8f96301a5d4046507e85aef514e237a48347434dbb0c2df07bb2f963.
+Actual ares/Fusion fixtures reached players and boss/arena scenes in all seven
+encounters; ares cold title and Egg warm reset passed. Scene entry is not full
+combat/artwork proof: SSZ gray geometry, Kai yellow/gray floor and early ares
+Selector background remain visual limitations; CTTZ boss is absent at spawn.
+
+PicoDrive resource/audio ownership,14navigation,7cold/debug,6audio,ordinary
+player/HUD and10slope checks passed. Common-object terrain masking fails one
+pixel identically on pre-mapping10E3. All seven busy NTSC runs fail unchanged
+thresholds despite all1,800 ticket/MD/physical-frame checks per boss passing.
+Updates:1395,1418,1121,1415,1016,1205,1714 over1,800 videos. No release acceptance.
+Primary F964/default production gates remain unchanged. See the concise current
+report TEMPfolder/startup-fix-results.md and automated rv0-3f1d-validation-summary.md.

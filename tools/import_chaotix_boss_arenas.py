@@ -131,6 +131,14 @@ def main():
         # second bank at byte $218, exactly as loc_8AD8EA does.
         if tag!='Kai':fg_blocks=decode(cfg['blocks'][0])
         if tag=='SSZ':
+            # Retail loc_8AD886 replaces the stage art before the following
+            # block/chunk/layout patches. Those blocks index these atlases,
+            # not the ordinary stage-5 graphics with the same tile numbers.
+            fg_replacement=nemesis(ROM[addr('Art_948CEE'):])
+            bg_replacement=nemesis(ROM[addr('ArtBGB_SpeedSlider45MD'):])
+            assert len(fg_replacement)==447*32 and len(bg_replacement)==316*32
+            arts[0][:len(fg_replacement)]=fg_replacement
+            arts[1][0x88*32:0x88*32+len(bg_replacement)]=bg_replacement
             from audit_island import extract
             _,groups,_,_=extract(a,n,1)
             bg_blocks=bytearray(struct.pack('>'+str(len(groups[1]))+'H',*groups[1]))

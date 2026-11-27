@@ -297,6 +297,22 @@ BP_ReadWait:
         rts
         mov #2,r0
 BP_ReadLegacy:
+        ; Master reaches this only outside rendering. A disabled-main-layer
+        ; packet may bypass Finish before Drain disables the epoch. Release
+        ; that abandoned, unarmed capture here, including a late Drain.
+        ; READY/ARM owners still belong to the physical presentation path.
+        mov.l @r1,r0
+        tst r0,r0
+        bf BP_ReadLegacyReturn
+        mov.l @(BP_Ready,r1),r0
+        tst r0,r0
+        bf BP_ReadLegacyReturn
+        mov.l @(BP_Arm,r1),r0
+        tst r0,r0
+        bf BP_ReadLegacyReturn
+        mov #0,r0
+        mov.l r0,@(BP_Active,r1)
+BP_ReadLegacyReturn:
         rts
         mov #0,r0
         lits

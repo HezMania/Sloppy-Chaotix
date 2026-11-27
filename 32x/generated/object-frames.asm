@@ -431,6 +431,12 @@ ObjectPrimitives:
         dc.w 16,18
         dc.l BBZPlatformRows15+1
         dc.w 16,18
+        dc.l ObjectPixels+0
+        dc.w 8,8
+        dc.l ObjectPixels+0
+        dc.w 16,16
+        dc.l ObjectPixels+0
+        dc.w 24,24
 ObjectModels:
         dc.l ObjectModel0
         dc.l ObjectModel1

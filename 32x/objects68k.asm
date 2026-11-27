@@ -230,6 +230,7 @@ Mars_SendObjectBulk:
         addq.w #3,d3
         andi.w #$FFFC,d3
         move.w d3,($A15122).l
+        ; RV remains0 with native code/interrupts and sound in fixed32X ROM.
         move.b #0,($A15107).l
         move.w d3,($A15110).l
         move.b #4,($A15107).l
@@ -290,6 +291,8 @@ Mars_ObjectModel:
         moveq #-1,d2
         move.l obMap(a0),d0
         andi.l #$FFFFFF,d0
+        cmpi.l #Map_SuperStars,d0
+        beq.w Mars_SuperStarsModel
         cmpi.l #Map_SpinDust,d0
         beq.w Mars_SpinDustModel
         cmpi.l #Map_Sign,d0
@@ -716,3 +719,16 @@ Mars_BlueRingModel:
         moveq #0,d2
         move.b obFrame(a0),d2
         rts
+
+Mars_SuperStarsModel:
+        moveq #0,d0
+        move.b obFrame(a0),d0
+        moveq #-1,d2
+        cmpi.w #5,d0
+        bhs.s @done
+        lea @models(pc),a1
+        move.b (a1,d0.w),d2
+        andi.w #$FF,d2
+@done: rts
+@models: dc.b 28,29,79,29,28
+        even

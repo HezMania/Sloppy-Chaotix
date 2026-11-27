@@ -37,6 +37,10 @@ BBZ_Deform:
 @verticalFlag:
         bset d3,(v_bg1_scroll_flags).w
 @scroll:
+        jsr (CB_BBZCheckHScrollKey).l
+        bne.s @generateScroll
+        jmp (CB_BBZReuseHScroll).l
+@generateScroll:
         move.w (v_screenposx).w,d0
         neg.w d0
         swap d0
@@ -107,7 +111,7 @@ BBZ_Deform:
         move.l d0,(a1)+
         dbf d3,@lastLine
 @scrollDone:
-        rts
+        jmp (CB_BBZPublishHScrollKey).l
 BBZ_ParallaxOrigins: dc.w 80,80,48,128,48
 BBZ_BackgroundRatios:
         dc.w $A0,3,32,384
@@ -696,7 +700,13 @@ BBZ_UploadArt:
         lsr.w #8,d1
         ori.w #$9400,d1
         move.w d1,(a5)
+        if Hybrid32X
+        move.l a0,d0
+        jsr (Mars_DMAPhysicalD0).l
+        move.l d0,d3
+        else
         move.l a0,d3
+        endc
         lsr.l #1,d3
         moveq #0,d0
         move.b d3,d0
@@ -719,6 +729,13 @@ BBZ_UploadArt:
         andi.w #3,d2
         ori.w #$80,d2
         move.w d2,(v_vdp_buffer2).w
+        if Hybrid32X
+        cmpi.w #$9770,d3 ; E00000..FFFFFF are the native RAM mirrors
+        bhs.s @ramTrigger
+        jsr (Mars_ROMDMATrigger).l
+        rts
+@ramTrigger:
+        endc
         move.w (v_vdp_buffer2).w,(a5)
 @captured:
         rts

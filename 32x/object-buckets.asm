@@ -81,10 +81,18 @@ ObjectBucketInsert:
         mov.l #ObjectBucketHeads,r1
         add r0,r1
         mov.l @r1,r0
-        mov.l r5,@r4
-        mov.l r0,@(4,r4)
-        mov.l r4,@r1
-        add #8,r4
+        mov.w r0,@(2,r4) ; Next node index+1; zero terminates the list.
+        mov.l #$20000000+ObjectFrame,r2
+        mov r5,r3
+        sub r2,r3
+        mov.w r3,@r4 ; Byte offset within the immutable768-byte frame.
+        mov r4,r0
+        mov.l #ObjectBucketNodes,r2
+        sub r2,r0
+        shlr2 r0
+        add #1,r0
+        mov.l r0,@r1
+        add #4,r4
 ObjectBucketSkip:
         add #6,r5
         dt r7
@@ -94,7 +102,8 @@ ObjectBucketsDone:
         nop
         lits
 ObjectBucketHeads: dcb.l 16,0
-ObjectBucketNodes: dcb.l 256,0
+;128 nodes, each{recordOffset.u16,nextIndexPlus1.u16}. No draw capacity change.
+ObjectBucketNodes: dcb.l 128,0
 
         cnop 0,4
 ObjectBucketsReady: dc.l 0

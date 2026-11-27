@@ -7,23 +7,22 @@ CB_Kai_SourceBlocks: incbin "artunc/Chaotix Boss Arenas/Kai Source Blocks.bin"
  even
  even
  dcb.b $09FE88-*,0
-CB_SSZ_RowIndices: incbin "artunc/Chaotix Boss Arenas/SSZ RowIndices.bin"
+CB_CTTZ_RowIndices: incbin "artunc/Chaotix Boss Arenas/CTTZ RowIndices.bin"
  even
  even
- dcb.b $09FF98-*,0
-CB_Kai_Rows:
- dc.l CB_Kai_RowIndices+0,CB_Kai_RowIndices+16,CB_Kai_RowIndices+32,CB_Kai_RowIndices+48
- dc.l CB_Kai_RowIndices+64,CB_Kai_RowIndices+80,CB_Kai_RowIndices+96,CB_Kai_RowIndices+112
- dc.l CB_Kai_RowIndices+128,CB_Kai_RowIndices+144,CB_Kai_RowIndices+160,CB_Kai_RowIndices+176
- dc.l CB_Kai_RowIndices+192,CB_Kai_RowIndices+208,CB_Kai_RowIndices+224,CB_Kai_RowIndices+240
- dc.l CB_Kai_RowIndices+256,CB_Kai_RowIndices+272,CB_Kai_RowIndices+288,CB_Kai_RowIndices+304
- dc.l CB_Kai_RowIndices+320,CB_Kai_RowIndices+336,CB_Kai_RowIndices+352,CB_Kai_RowIndices+368
+ dcb.b $09FFA8-*,0
+CB_CTTZ_Rows:
+ dc.l CB_CTTZ_RowIndices+0,CB_CTTZ_RowIndices+16,CB_CTTZ_RowIndices+32,CB_CTTZ_RowIndices+48
+ dc.l CB_CTTZ_RowIndices+64,CB_CTTZ_RowIndices+80,CB_CTTZ_RowIndices+96,CB_CTTZ_RowIndices+112
+ dc.l CB_CTTZ_RowIndices+128,CB_CTTZ_RowIndices+144,CB_CTTZ_RowIndices+160,CB_CTTZ_RowIndices+176
+ dc.l CB_CTTZ_RowIndices+192,CB_CTTZ_RowIndices+208,CB_CTTZ_RowIndices+224,CB_CTTZ_RowIndices+240
+ dc.l CB_CTTZ_RowIndices+256,CB_CTTZ_RowIndices+272
  even
- dcb.b $09FFF8-*,0
-CB_Kai_Camera: dc.w $80,$80
+ dcb.b $09FFF0-*,0
+CB_Kai_Bounds: dc.w 4,$C8,$1F8,$B0,$258,$60
  even
  dcb.b $09FFFC-*,0
-CB_Kai_Start: dc.w $200,$2D0
+CB_CTTZ_Start: dc.w $140,$178
  even
 CB_PackedKnuxTailEnd:
  if *>$0A0000

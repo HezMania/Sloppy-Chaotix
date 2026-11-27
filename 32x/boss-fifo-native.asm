@@ -17,7 +17,9 @@ BPN_FifoBegin:
  andi.w #$FFFC,d0
  move.w d0,(BPN_FifoWords).l
  move.w d0,($A15122).l
- clr.b ($A15107).l
+ ; RV remains0: native code/interrupts and sound use the fixed32X mirror.
+ ; ROM-to-VDP DMA may switch RV only inside its separate RAM critical path.
+ move.b #0,($A15107).l
  move.w d0,($A15110).l
  move.b #4,($A15107).l
  clr.w (BPN_FifoCursor).l
@@ -118,7 +120,7 @@ BPN_FifoStep:
 @finished:
  ; DMA is complete and its tail has been restored before this ACK. Only now
  ; may a DREQ reset flush hardware bookkeeping or a new command replace600B.
- clr.b ($A15107).l
+ move.b #0,($A15107).l
  clr.w (BPN_TransportCommand).l
  clr.w (BPN_FifoPhase).l
  clr.l (BPN_FifoSlot).l

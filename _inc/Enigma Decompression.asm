@@ -19,6 +19,9 @@
 
 
 EniDec:
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 		movem.l	d0-d7/a1-a5,-(sp)
 		movea.w	d0,a3		; store starting art tile
 		move.b	(a0)+,d0
@@ -135,6 +138,9 @@ EniDec_Done:
 		addq.w	#1,a0		; ensure we're on an even byte
 ; loc_17D6:
 @evenbyte:
+        if Hybrid32X
+        jsr (Mars_UnmapA0).l
+        endc
 		movem.l	(sp)+,d0-d7/a1-a5
 		rts	
 

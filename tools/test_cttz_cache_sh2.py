@@ -214,6 +214,7 @@ Slave:
  code=stem.with_suffix('.bin').read_bytes();assert len(code)<0x400,len(code)
  text=stem.with_suffix('.lst').read_text();slave=int(re.search(r'^([0-9A-F]+)[^\n]*\bSlave:',text,re.M)[1],16)
  configs=[(16,0,13,0),(16,16,13,1),(32,64,13,2),(64,4,13,3),(5632,56,13,4),(22016,56,13,5),(1024,64,13,6),(16,16,2,7),(16,16,9,8),(16,16,11,9)]
+ if os.environ.get('CTTZ_CACHE_ORDINARY_ONLY')=='1':configs=[row for row in configs if row[2]!=13]+[(1024,0,2,6)]
  results=[]
  for first,tail,bank,seed in configs:
   particle=first==5632;firstbase=prefix+(16384 if particle else 0);tailoff=72712 if first in(5632,22016)else 0x8000;tailbase=bg+tailoff

@@ -267,13 +267,23 @@ CTTZ_PaletteCycle:
 @done:
  rts
 CTTZ_ApplyPalette:
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         move.w (a0)+,d6
         subq.w #1,d6
-        bmi.s @done
+        bmi.w @done
         lea (v_pal_dry).w,a1
 @color:
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         move.w (a0)+,d3
         movea.l (a0)+,a2
+        if Hybrid32X
+        jsr (Mars_UnmapA0).l
+        jsr (Mars_MapA2).l
+        endc
         moveq #0,d0
         moveq #0,d1
         move.b 1(a3),d0
@@ -322,6 +332,9 @@ CTTZ_LoadAnimationAtlas:
  movem.l d0/a0-a1,-(sp)
  clr.b (v_cttz_atlas_ready).w
  movea.l (CTTZ_AtlasSource).l,a0
+ if Hybrid32X
+ jsr (Mars_MapA0).l
+ endc
  lea (CTTZ_Atlas).w,a1
  move.w #511,d0
 @copy:

@@ -69,6 +69,7 @@ Pause_BackToTitle:
         move.b #id_Title,(v_gamemode).w
         clr.w (f_restart).w
 Pause_LeaveLevel:
+        jsr (Super_Revert).l
         bclr #1,(BPN_DebugResume).w
         bsr.w S3K_ResumeMusic
         clr.w (f_pause).w

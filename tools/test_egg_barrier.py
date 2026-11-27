@@ -4,6 +4,9 @@ from functools import lru_cache
 from pathlib import Path
 import test_sound as em
 from test_ring_loss import RenderState
+from test_level_entry import request_stage
+from test_32x_sonic import wait_mapped_title
+from boss_gameplay_capture import Capture
 ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'32x/generated'
 ROM=Path(os.environ.get('ENGINE_TEST_ROM',ROOT/'TEMPfolder/egg-barrier.32x'))
 LIST=Path(os.environ.get('ENGINE_TEST_LISTING',ROOT/'TEMPfolder/egg-barrier.lst'))
@@ -18,11 +21,20 @@ def lng(c,a,v=None):
  c.word(a,v>>16);c.word(a+2,v)
 def boot(mode=1):
  em.test_rom=lambda:ROM.read_bytes();c=em.Core(ROOT/'tools/32x/picodrive_libretro.dll',region='auto')
- c.run(720);c.word(0xff84,mode);return c
+ c.run(720);wait_mapped_title(c);c.word(0xff84,mode);return c
 def press(c,key,n=2):c.buttons.add(key);c.run(n);c.buttons.clear();c.run(2)
 def enter(c):
  press(c,3);c.run(480)
- c.byte(0xff8d,1);c.byte(0xffcd,0);c.byte(0xf76c,0);c.word(0xfe30,0);c.word(0xff00,0x504);c.word(0xff8e,2);c.word(0xfe02,1);c.run(240)
+ owned=os.environ.get('BOSS_EGG_OWNED_FIFO')=='1'
+ if owned:c.word(0xf5ac,2)
+ for t in(0xff86,0xff8e,0xff90,0xff98,0xffd6,0xffe8):c.word(t,2)
+ request_stage(c,0x504,encounter=1);c.run(240)
+ if owned:
+  for _ in range(1200):
+   if c.word(0xf5aa)==0x4250 and lng(c,0x7bb4)>=5:break
+   c.run(1)
+  else:raise AssertionError('Egg owned cold setup')
+  c.word(0x7bda,1);c.byte(0x7d79,1);c.run(60)
  assert c.byte(0xf600)==12 and c.word(0xfe10)==0x504 and c.byte(0xff8d)==1
  assert (c.word(0xf700),c.word(0xf704))==(0xec0,0x30)
  assert c.word(WORK) and c.word(WORK+0x6e)==8
@@ -86,13 +98,18 @@ def trace(mode):
  return dict(mode=mode,transitions=rows)
 def fight(mode):
  c=enter(boot(mode));hits=[];states=set();last=8;actor=P
+ pictures=Capture(c,1,mode);pictures.take('entry')
  c.word(0xfe20,99)
  for tick in range(16000):
   if c.word(0xfe10)==0x800:
    assert last==0 and c.byte(0xff8d)==0
+   pictures.take('exit',defeat=True)
    return dict(mode=mode,hits=hits,phases=sorted(states),returned_to_world=True,score=lng(c,0xfe26),capture=capture(c,f'victory-mode{mode}'))
   root=c.word(WORK);cockpit=c.word(WORK+0x6a)
-  if root:states.add(c.byte(root+0x25))
+  if root:
+   phase=c.byte(root+0x25)
+   if phase not in states:pictures.take('phase-'+str(phase),phase=phase)
+   states.add(phase)
   if cockpit and 6<=c.byte(cockpit+0x25)<0x14 and c.byte(cockpit+0x34)==255:
    actor=Q if mode in(1,3,5)and len(hits)%2 else P
    c.word(0xfe20,99) # Artificial contact placement must not exhaust the fixture's rings.
@@ -106,6 +123,7 @@ def fight(mode):
   if hp!=last:
    assert hp==last-1,(last,hp,tick)
    hits.append(dict(tick=tick,hp=hp,actor=hex(actor)));print(hits[-1],flush=True);last=hp
+   pictures.take('hit-'+str(hp),health=hp)
  raise AssertionError(('Boss did not finish',mode,last,states,'P routine',c.byte(P+5),'P status',c.byte(P+0x2a),'rings',c.word(0xfe20),'cockpit',hex(cockpit),c.byte(cockpit+0x25)if cockpit else None))
 def menu(mode):
  c=boot(mode);c.word(0xa820,3);press(c,3);c.run(30)
@@ -301,6 +319,54 @@ def cockpit_layering(mode):
  assert top and bottom
  return dict(mode=mode,cases=cases,consecutive_frames_per_case=12,opaque_pixel_checks=checked,master_region_pixels=top,slave_region_pixels=bottom,source_RGB555=True,capture=capture(c,'cockpit-layering'))
 
+def source_depth_layering(mode):
+ """Retail wire order: depth88 rear,80 cockpit,78 front, on both CPUs.
+
+ DrawObjects builds ascending layer lists but prepends wire commands; the
+ retail SH2 consumes those commands forwards. Distinct depths avoid making
+ any assumption about equal-depth native/source object allocation order.
+ """
+ from test_mm_32x import pixels,rgb
+ c,obj=frozen_scene(mode,'EB_Queue');cockpit=obj+8
+ rear=obj+74;front=obj+148
+ for actor in(obj,rear,front):lng(c,actor,0xffffa300)
+ c.word(cockpit+4,0x8080);c.word(cockpit+0x3c,256);c.word(cockpit+0x3e,256)
+ def panel(actor,depth,color,left,right):
+  a=actor+8;lng(c,a+0x10,0x300|color);c.word(a+4,(depth<<8)|0x80);c.byte(a+0x21,3)
+  for i,(x,y)in enumerate(((left,0),(right,0),(right,190),(left,190))):
+   c.word(a+0x30+4*i,x);c.word(a+0x32+4*i,y)
+ panel(rear,0x88,118,0,320);panel(front,0x78,111,140,175)
+ source=json.loads((ROOT/'artunc/Egg Barrier/Source.json').read_text())['banks']['44']
+ pal=json.loads((OUT/'egg-render-source.json').read_text())['source_palettes'][16]
+ checked=top=bottom=front_checks=rear_checks=sprite_checks=cases=0
+ for kind in(1,2):
+  for frame,label in enumerate(('EB_unk_8BA4D2','EB_unk_8BA4D6','EB_unk_8BA4DA')):
+   data=source[frame];raw=bytes.fromhex(data['pixels'])
+   lng(c,cockpit+16,addr(label)|(kind<<24))
+   for cy in(72,112):
+    c.word(cockpit+8,0xec0+160);c.word(cockpit+12,0x30+cy)
+    for flip in(0,1):
+     c.word(cockpit+0x20,0x2c00|flip);c.run(8)
+     for repeat in range(6):
+      c.run(1);actual=pixels(c)
+      for j,value in enumerate(raw):
+       x=data['x']+j%data['width'];y=cy+data['y']+j//data['width']
+       if flip:x=-1-x
+       x+=160
+       if not(2<=x<318 and 2<=y<188):continue
+       if 16<=x<128 and 8<=y<56:continue
+       # Stay two pixels away from polygon edges; their Q16 edge rule is
+       # independently covered by polygon_artwork, not guessed here.
+       if x in range(138,143)or x in range(173,178):continue
+       in_front=142<=x<173
+       index=111 if in_front else(value if value else 118)
+       assert actual[y][x]==rgb(pal[index]),('Retail source depth',kind,frame,cy,flip,repeat,x,y,index,hex(actual[y][x]),hex(rgb(pal[index])))
+       checked+=1;top+=y<80;bottom+=y>=80
+       front_checks+=in_front;rear_checks+=not in_front and not value;sprite_checks+=not in_front and bool(value)
+     cases+=1
+ assert top and bottom and front_checks and rear_checks and sprite_checks
+ return dict(mode=mode,cases=cases,pixels=checked,master_region_pixels=top,slave_region_pixels=bottom,front_panel_pixels=front_checks,rear_through_alpha_pixels=rear_checks,cockpit_pixels=sprite_checks,original_wire_depth_order=[0x88,0x80,0x78],equal_depth_order_not_changed=True,source_RGB555=True,capture=capture(c,'source-depth-layering'),scope='Pixel/ordering correctness only; no NTSC performance assertions.')
+
 def polygon_stability(mode):
  """Visual continuity only: identical shell geometry across both buffers."""
  from test_mm_32x import pixels,rgb
@@ -350,3 +416,4 @@ def main():
 if __name__=='__main__':
  try:main();sys.stdout.flush();os._exit(0)
  except BaseException:traceback.print_exc();sys.stdout.flush();sys.stderr.flush();os._exit(1)
+

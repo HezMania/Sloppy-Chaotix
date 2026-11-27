@@ -1,5 +1,5 @@
  org $FFFFA300
- move.l #$1F88C,(a0)
+ move.l #$893F42,(a0)
  movem.l d0-d3/d7/a0-a2,-(sp)
  lea ($FFFFD000).w,a1
  moveq #1,d7
@@ -28,4 +28,4 @@ history:
  dbf d7,history
  clr.w ($FFFFF7A8).w
  movem.l (sp)+,d0-d3/d7/a0-a2
- jmp ($1F88C).l
+ jmp ($893F42).l

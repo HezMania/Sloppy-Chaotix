@@ -26,9 +26,10 @@ def main():
   p=subprocess.run([str(ROOT/'asm68k.exe'),'/p','/o','ae-',f'{out}/prototype.asm,{out}/prototype.bin'],capture_output=True);assert not p.returncode,p.stdout+p.stderr
   prototype_code=(out/'prototype.bin').read_bytes();assert len(prototype_code)<512
   fast=0x95A00
+ hook_base=0x95000 if t.ROM.read_bytes()[0x95000:0x95c00]==b'\xff'*0xc00 else 0x95400
  asm=f""" include \"Constants.asm\"
  include \"Variables.asm\"
- org $95000
+ org ${hook_base:X}
 Hook:
  movem.l d0-d7/a0-a6,-(sp)
  move.l #${idle:X},(a0)
@@ -198,13 +199,14 @@ Phases: dc.b -1,0,7,15
  result=subprocess.run([str(ROOT/'asm68k.exe'),'/p','/o','ae-',f'{out}/hook.asm,{out}/hook.bin'],cwd=ROOT,capture_output=True);assert result.returncode==0,(result.stdout+result.stderr).decode(errors='replace')
  payload=(out/'hook.bin').read_bytes();assert len(payload)<0xC00,len(payload)
  if prototype:assert len(payload)<=0xA00,'Parity hook overlaps the isolated shortcut prototype'
- rom=bytearray(t.ROM.read_bytes());assert rom[0x95000:0x96000]==bytes([255])*0x1000,'MM oracle ROM gap occupied'
+ rom=bytearray(t.ROM.read_bytes());assert hook_base+len(payload)<=0x95800 and rom[hook_base:hook_base+len(payload)]==b'\xff'*len(payload),'Floor oracle would overwrite resident code'
+ assert rom[0x95c00:0x96000]==b'\xff'*0x400,'Floor oracle synthetic index gap occupied'
  helper=t.address('CB_RingFloorDist')
  compiled_zero_guard=rom[helper:helper+6]==bytes.fromhex('0c380007ff8d')
  if os.environ.get('BOSS_RING_REQUIRE_ZERO_GUARD')=='1':assert compiled_zero_guard,'Candidate omitted the guarded Kai shortcut'
  kai_primary=t.address('CB_Kai_Primary')
  assert rom[kai_primary:kai_primary+1024]==bytes(1024),'Kai primary-zero shortcut requires its exact original all-zero index'
- rom[0x95000:0x95000+len(payload)]=payload;rom[0x95C00:0x96000]=bytes(range(256))+bytes(768)
+ rom[hook_base:hook_base+len(payload)]=payload;rom[0x95C00:0x96000]=bytes(range(256))+bytes(768)
  if prototype:rom[0x95A00:0x95A00+len(prototype_code)]=prototype_code
  struct.pack_into('>H',rom,0x18E,sum(struct.unpack('>'+str((len(rom)-512)//2)+'H',rom[512:]))&65535)
  t.em.test_rom=lambda:bytes(rom);c=t.em.Core(ROOT/'tools/32x/picodrive_libretro.dll',region='auto');c.run(720);c.word(0xff84,1);c.buttons.add(3);c.run(2);c.buttons.clear();c.run(480)
@@ -233,7 +235,7 @@ Phases: dc.b -1,0,7,15
     for at in(0x8000,0x8002,0x8004,0x8006):c.word(at,1)
     for row in range(64):c.word(0x8008+row*4,0x8400);c.word(0x800a+row*4,0x8500)
     c.byte(0x8400,1);c.byte(0x8500,2);t.long(c,0xf796,0x95C00)
-   a=0xd940;t.long(c,a,0x95000);c.byte(a+4,0x44);c.byte(a+0x1e,8);c.byte(a+0x1f,8);c.word(0xf5ec,int(synthetic));c.word(0xf5e0,0)
+   a=0xd940;t.long(c,a,hook_base);c.byte(a+4,0x44);c.byte(a+0x1e,8);c.byte(a+0x1f,8);c.word(0xf5ec,int(synthetic));c.word(0xf5e0,0)
    c.byte(0xffe1,0);c.word(0xf63a,0);c.run(1)
    for frame in range(2000):
     if c.word(0xf5e0):break

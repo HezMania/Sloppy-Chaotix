@@ -62,3 +62,41 @@ The `boss-main-md-credits-v2` research artifact (`25174f576d78b4623f949936443275
 The extracted production producer body matches the original VBlank producer across 77 final hardware/source-state cases. The correctness harness reassembles that body with equivalent absolute calls because its production fallthrough consumes the enclosing ownership wrapper's saved registers. The enabled scope is encounters 3/5/7 only; all 33 cases in that scope additionally prove physical VRAM/CRAM/VSRAM/registers remain unchanged before replay. Calling Egg's body outside that scope exposes an early DMA-source register write and is not supported main-capture activation. A separate actual-IRQ fixture preserves the active stream, cursor, slot, bounds and payload across 20 interruptions, including enable/debug/pause/scene eligibility changes. All seven actual COMM/full-ticket/CLUT tests pass.
 
 Native-art fallback masks 0–14 (Sonic, dust, Tails body and tail flags) match original VRAM, CRAM, VSRAM and all VDP registers, with flag clears and no physical writes before replay. Mask 15 exceeds the existing 4608-byte slot and is a bounded rejection, not supported capture: the sticky error is set without crossing the slot. No slot capacity was increased. Normal Hybrid32X level paths bypass Sonic's native loader for both player slots outside debug, Tails body/tail native loaders for level mode, and native dust loading unconditionally. Debug/non-level transitions therefore remain subject to the existing drain/ownership barriers rather than an all-four-fallback support claim.
+
+## Current adapter checkpoint (5447)
+
+The frozen `boss-md-capture-adapters-v2` artifact is SHA256 `544726695082fab862ca503da94349ba1a4e6c7d9dcd29863832ae341b2dbf1b`. It includes the BBZ redraw-only tile adapter, AA full-row capture and transitive World/BBZ/MM streaming bus guards, with the source menu gate and main-capture defaults disabled. Main-owned capture eligibility remains encounters 3/5/7. Later adapter checks supersede the earlier Egg early-DMA limitation, but the forced pending MM row on 5447 still exposes a caller-side Z80 bus reassertion; its narrow guard is a follow-up source change, not yet a proved artifact. No all-seven main eligibility is implied.
+
+Hash-matched 1,800-video normal/busy results are SSZ 1797/1144 updates, CTTZ 1335/997 and Kai 1800/1719. Presentations are respectively 1797/1144, 1334/996 and 1800/1719. Only Kai normal meets the unchanged strict thresholds; all busy cases remain release blockers. The experimental preview 64A87 passed root-reported actual menu/Start/retry routes for all seven with debug OFF. That routing result does not establish complete combat or full speed.
+
+## BBZ scroll-key prototype ownership
+
+The scoped BBZ cache reserves FF7D50..7D77 for production keys/counters.
+Generated key FF7D50..57 and successfully sealed key FF7D58..5F each store
+{epoch,X,BGY,magic}. The keys are not a replacement for frame ownership.
+Only encounter2/act4, owned Mode2/main-capture/FIFO, nondebug/nonpause may
+reuse them. The MD path requires active main capture, current epoch, valid
+keys and exact eight-byte equality. On a hit it omits the unchanged896-byte
+H-scroll payload but retains original DMA completion literals, software latch
+83 and CCR.X=0. A new sealed key is published only after Error0 EndCapture
+sets MDReady; credit initialization/cold/drain invalidate both keys.
+
+Three diagnostic tools formerly wrote this production range. They now own
+FF7D80..7DA7 only: work7D84/version7DA4 and canaries7D80/7DA6, below strict
+observer7FA0. The capture-copy CPU oracle checks these canaries. Original
+source chunks end7B7F, and production/strict diagnostics do not use the new
+range. Historical immutable diagnostic ROMs retain their old addresses and
+must not be combined with this prototype.
+
+The192-byte static compound pointer map moved byte-exactly to96B30..96BF0,
+verified FF in the original sound image. build_sound rejects MusicSodaPopEnd
+beyond96B30 or any nonFF source byte through96C00. All audio outside owned
+code/map holes is compared byte-exactly. Key routines end953F4 below the
+95400 profiler; DMA/reset helpers end96FFA below97000; native data ends
+3B1D16 below3B1D20 with10 FF bytes. The unchanged minimum-eight-byte padding
+guard remains. No capacity, SH2 limit or stack boundary was increased.
+
+BC96 is a negative exactness control: its generation hit tail returned wrong
+CCR for an eight-aligned background Y. Corrected A4BEC541 has matching shared
+and private payloads from CDCE; rendering/hardware parity and strict results
+remain separate from its native generation/capture ABI proofs.

@@ -22,13 +22,7 @@ MM_Objects3_2: incbin "objpos/mm3-sunset.bin"
 MM_Objects2_3: incbin "objpos/mm2-night.bin"
         even
         even
-MM_Objects2_0: incbin "objpos/mm2-morning.bin"
-        even
-        even
-MM1_MD_Regions: incbin "artunc/MM1-MD Packed Regions.bin"
-        even
-        even
-MM_ShipScript7: incbin "artunc/MM Scenery/MM_ShipScript7.bin"
+MM_Objects1_2: incbin "objpos/mm1-sunset.bin"
         even
         even
 MM_Packed5End:

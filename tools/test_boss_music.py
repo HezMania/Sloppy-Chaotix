@@ -7,6 +7,7 @@ not a gameplay, artwork, resource-placement or performance result.
 import ctypes as C, hashlib, json, os, re, struct, subprocess, sys, traceback, wave
 from pathlib import Path
 import test_sound as em
+from test_32x_sonic import physical_rom_offset,rom_bytes,patch_rom,pack_rom,diagnostic_rom_address
 from build_boss_music import SONGS
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -24,29 +25,32 @@ def main():
     symbols={k:int(v,16)for k,v in re.findall(r'#define (\w+) 0x([0-9A-Fa-f]+)',(ROOT/'sound/s3k/driver.h').read_text())}
     songs={k:int(v,16)for k,v in re.findall(r'#define (\w+) 0x([0-9A-Fa-f]+)',(ROOT/'sound/s3k/boss-rom.h').read_text())}
     if fixture:
+        mapping=json.loads((ROOT/'sound/s3k/generated/rv0-address-map.json').read_text()) if (ROOT/'sound/s3k/generated/rv0-address-map.json').exists() else None
+        if mapping and mapping['runtime_RV']==0:assert 0x880000<=address('PlaySound')<0x900000,'RV0 sound driver requires a matching fixed-window ROM, not the old RV1 publication'
         driver=(ROOT/'sound/s3k/generated/driver.bin').read_bytes()
-        at=address('S3K_DriverImage');data[at:at+len(driver)]=driver
+        at=address('S3K_DriverImage');patch_rom(data,at,driver)
         sound=(ROOT/'sound/s3k/generated/rom.bin').read_bytes()
-        for start,end in ((0,0x8c00),(0xf200,0x10000),(0x10000,0x1e978)):
-            data[0x80000+start:0x80000+end]=sound[start:end]
+        if mapping and mapping['runtime_RV']==0:patch_rom(data,mapping['main_physical_base'],sound)
+        else:
+            for start,end in ((0,0x8c00),(0xf200,0x10000),(0x10000,0x1e978)):patch_rom(data,0x80000+start,sound[start:end])
         table=(ROOT/'sound/s3k/interface.asm').read_text().split('S3K_CommandMap:',1)[1]
         table=bytes(int(v,16)for v in re.findall(r'\$([0-9A-Fa-f]{2})',table))
         assert len(table)==256
-        at=address('S3K_CommandMap');data[at:at+256]=table
+        at=address('S3K_CommandMap');patch_rom(data,at,table)
         bank=(ROOT/'sound/s3k/generated/bossmusic.bin').read_bytes()
         at=songs['BossMusicStart'];count=songs['BossMusicEnd']-at
-        data[at:at+count]=bank[:count]
+        patch_rom(data,at,bank[:count])
     # Requests enter through the original native PlaySound path once per VBlank.
     hook=ROOT/'TEMPfolder/boss-music-hook'
-    base=0x95000;assert data[base:base+256]==b'\xff'*256
+    base=diagnostic_rom_address(offset=0xC00,size=256,legacy=0x95000);assert rom_bytes(data,base,256)==b'\xff'*256
     hook.with_suffix('.asm').write_text(f' org ${base:X}\n moveq #0,d0\n move.b ($FFFFF5C0).w,d0\n beq.s done\n clr.b ($FFFFF5C0).w\n jsr (${address("PlaySound"):X}).l\ndone: rts\n')
     p=subprocess.run([str(ROOT/'asm68k.exe'),'/p','/o','ae-',str(hook.with_suffix('.asm'))+','+str(hook.with_suffix('.bin'))],capture_output=True)
     assert p.returncode==0,p.stdout+p.stderr
-    code=hook.with_suffix('.bin').read_bytes();data[base:base+len(code)]=code
-    struct.pack_into('>I',data,address('VBla_Music')+2,base)
+    code=hook.with_suffix('.bin').read_bytes();assert len(code)<=256;patch_rom(data,base,code)
+    assert rom_bytes(data,address('VBla_Music'),2)==bytes.fromhex('4eb9');pack_rom('>I',data,address('VBla_Music')+2,base)
     struct.pack_into('>H',data,0x18e,sum(struct.unpack('>'+str((len(data)-512)//2)+'H',data[512:]))&65535)
     sha=hashlib.sha256(data).hexdigest();em.test_rom=lambda:bytes(data)
-    c=em.Core(ROOT/'tools/32x/picodrive_libretro.dll',region='auto');c.run(720)
+    c=em.Core(ROOT/'tools/32x/picodrive_libretro.dll',region='auto');c.run(720);__import__('test_32x_sonic').wait_mapped_title(c)
     c.word(0xff84,0);c.buttons.add(3);c.run(2);c.buttons.clear();c.run(480)
     assert c.byte(0xf600)==12,'Fixture did not enter normal gameplay'
     ret=address('TTZ_Return');c.word(0xd000,ret>>16);c.word(0xd002,ret)

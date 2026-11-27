@@ -8691,6 +8691,8 @@ CB_loc_8BACB6:
 	andi.w	#$1FFF,$20(a0)
 	rts
 CB_loc_8BACC2:
+	rts ; Native physics owns players after initial feet staging.
+CB_SelectorRetailIntroPlacement:
 	movea.w	CB_PlayerPointer,a0
 	bsr.s	CB_sub_8BACCC
 	movea.w	CB_PartnerPointer,a0
@@ -9068,6 +9070,9 @@ CB_sub_8BB0C8:
 	andi.w	#$3FF,d2
 	lsl.w	#3,d2
 	movea.l	(CB_CameraProxy+$28),a0
+ if Hybrid32X
+ jsr (Mars_MapA0).l
+ endc
 	movem.l	(a0,d2.w),d0-d1
 	btst	#$A,d7
 	beq.s	CB_loc_8BB108
@@ -10847,6 +10852,9 @@ CB_sub_8BC5BE:
 	andi.w	#$3FF,d1
 	asl.w	#3,d1
 	lea	(a4,d1.w),a3
+ if Hybrid32X
+ jsr (Mars_MapA3).l
+ endc
 	moveq	#$C,d0
 	and.b	(a0),d0
 	jmp	CB_loc_8BC5D8(pc,d0.w)
@@ -11444,7 +11452,7 @@ CB_word_8F5A52:
 	dc.w	$17F, $194, $1AB, $1C4, $1DF, $1FD, $21D, $242
 	dc.w	$26A, $298, $2CB, $307, $34C, $39D, $3FE, $474
 	dc.w	$507, $5C3, $6BE, $81C, $A27, $D8F, $145B, $28BC
-CB_CalcSqrt:
+CB_CalcSqrtOriginal:
 	move.l	d0,d1
 	moveq	#0,d2
 	moveq	#0,d3
@@ -17975,6 +17983,9 @@ CB_SourceChunkQuery:
 	lsl.w	d2,d1
 	add.w	d0,d1
 	movea.l	$20(a1),a0
+ if Hybrid32X
+ jsr (Mars_MapA0).l
+ endc
 	move.b	(a0,d1.w),d2
 	lsl.w	#7,d2
 	add.w	d3,d2

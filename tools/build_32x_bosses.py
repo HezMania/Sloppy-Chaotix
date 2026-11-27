@@ -53,6 +53,10 @@ def compile_sprite_bank(name):
  for address,start,count in INITIAL.get(name,[]):
   at=address-(0x880000 if address<0x900000 else 0x700000)
   base[start:start+count]=[0x8000|v for v in struct.unpack_from('>'+str(count)+'H',rom,at)]
+ # Retail SSZ runs PRI=1: its color121 is a through-bit mask for the
+ # original MD machinery sprites. The engine runs PRI=0, so invert that
+ # mask's priority while retaining every RGB555 component.
+ if name=='ssz':base[121]&=0x7fff
  source['palette']=[[(v&31)*255//31,((v>>5)&31)*255//31,((v>>10)&31)*255//31]for v in base]
  # Common-ring indices already own immutable CLUT slots above95.
  common=json.loads((OUT/'object-frame-report.json').read_text());pixels=(OUT/'object-pixels.bin').read_bytes();rings=[]
@@ -71,12 +75,20 @@ def compile_sprite_bank(name):
  # The extra signature component separates mutable indices even when their
  # initial colors match. Only the first twenty RGB555 components are stored.
  text=text[:a]+' def signature(n):return tuple([base[n]]*20+[n if n>=60 else 0])'+text[b:]
+ if name=='ssz':text=text.replace(' def signature(n):',' base[121]&=0x7fff\n def signature(n):',1)
  scope=dict(ss.__dict__,encode_stream=encode_cttz,decode_stream=decode_cttz)
- packed4_streams={};mono_streams={};row_streams={};raw_streams={};row_modes=set()
+ packed4_streams={};mono_streams={};row_streams={};raw_streams={};raw_row_streams={};row_modes=set()
  if name in ('kai','ssz','cttz','aa'):
   def encode_boss_frame(raw,w,h,bank,index):
    values=sorted(set(raw)|{0})
-   if name=='aa' and bank==2000 or name=='cttz' and w==252 and h in(20,80):
+   if name=='cttz' and w==252 and h==80:
+    data=bytearray(h*2);rows={}
+    for y in range(h):
+     row=bytes(raw[y*w:(y+1)*w])
+     if row not in rows:rows[row]=len(data);data.extend(row)
+     struct.pack_into('>H',data,y*2,rows[row])
+    stream=bytes(data)+bytes(4);raw_row_streams[stream]=bytes(raw);return stream
+   if name=='aa' and bank==2000 or name=='cttz' and w==252 and h==20:
     stream=bytes(raw);raw_streams[stream]=stream;return stream
    if name=='cttz' and (w==252 and h==20 or bank==55 and index in(0,24,55)):
     from boss_row_codec import encode_rows,decode_rows
@@ -111,20 +123,20 @@ def compile_sprite_bank(name):
     return stream
    return encode_cttz(raw)
   def decode_boss_frame(stream,size):
-   for encoded in (packed4_streams,mono_streams,row_streams,raw_streams):
+   for encoded in (packed4_streams,mono_streams,row_streams,raw_streams,raw_row_streams):
     if stream in encoded:return encoded[stream]
    return decode_cttz(stream,size)
   text=text.replace('packed=encode_stream(raw_pixels)','packed=encode_boss_frame(raw_pixels,f["width"],f["height"],bank,index)')
   scope.update(encode_boss_frame=encode_boss_frame,decode_stream=decode_boss_frame)
  exec(compile(text,'<boss palette compiler>','exec'),scope)
- report=scope['compile_boss'](source,[base]*20,models,names,{}, {},len(models),prefix='boss-'+name,symbol='Boss'+name.upper(),extra_source_colors=(tuple(range(1,17))+tuple(range(60,131)) if name=='kai' else tuple(range(1,23 if name=='final' else 24))+tuple(range(61 if name=='final' else 60,128))),header_bytes=64,external_banks=(2000,))
+ report=scope['compile_boss'](source,[base]*20,models,names,{}, {},len(models),prefix='boss-'+name,symbol='Boss'+name.upper(),extra_source_colors=(tuple(range(1,17))+tuple(range(60,131)) if name=='kai' else tuple(range(1,23 if name=='final' else 24))+tuple(range(61 if name=='final' else 60,128))),header_bytes=68 if name in('bbz','cttz') else 64,external_banks=(2000,))
  if name in ('kai','ssz','cttz','aa'):
   path=OUT/f'boss-{name}-object-bank.bin';data=bytearray(path.read_bytes());offsets={}
-  for stream in (*packed4_streams,*mono_streams,*row_streams,*raw_streams):
+  for stream in (*packed4_streams,*mono_streams,*row_streams,*raw_streams,*raw_row_streams):
    at=data.find(stream,report['pixel_base'],report['bank_bytes']);assert at>=0
-   offsets[at-report['pixel_base']]=1 if stream in packed4_streams else(2 if stream in mono_streams else(3 if stream in row_streams else 4))
+   offsets[at-report['pixel_base']]=1 if stream in packed4_streams else(2 if stream in mono_streams else(3 if stream in row_streams else(5 if stream in raw_row_streams else 4)))
   for frame in report['frames'].values():
-   if frame['offset']in offsets:frame[{1:'packed4',2:'mono_runs',3:'row_indexed',4:'raw8'}[offsets[frame['offset']]]]=True
+   if frame['offset']in offsets:frame[{1:'packed4',2:'mono_runs',3:'row_indexed',4:'raw8',5:'raw_rows'}[offsets[frame['offset']]]]=True
   for i,primitive in enumerate(report['primitives']):
    if primitive[0]in offsets:struct.pack_into('>H',data,report['primitive_base']+i*16+14,offsets[primitive[0]])
   path.write_bytes(data)
@@ -154,6 +166,9 @@ def main(names=None):
  names=(sys.argv[1:] if names is None else names)or NAMES;reports=[]
  for name in names:
   report=compile_sprite_bank(name)
+  if name=='cttz':
+   from build_32x_cttz_compounds import main as compile_compounds
+   compile_compounds(report['frame_ids'])
   report=append_kernel(name,report)
   reports.append(report)
  frame_maps=['CB_FrameMaps: dc.l CB_BBZFrameMap,CB_SSZFrameMap,CB_AAFrameMap,CB_CTTZFrameMap,CB_FinalFrameMap,CB_KaiFrameMap']
@@ -186,6 +201,7 @@ def main(names=None):
  (OUT/'boss-sprite-bank-report.json').write_text(json.dumps(reports,indent=2)+'\n')
  print([(r['encounter'],r['bank_bytes'],r['colors'],r['row_limit_bytes'])for r in reports])
 if __name__=='__main__':main()
+
 
 
 

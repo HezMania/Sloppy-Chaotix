@@ -35,7 +35,16 @@ wait:
 ''')
         result = subprocess.run([str(ROOT/'asm68k.exe'), '/p', '/o', 'ae-', str(stem.with_suffix('.asm'))+','+str(stem.with_suffix('.bin'))], capture_output=True)
         assert not result.returncode, result.stdout + result.stderr
-        c.run(720); c.word(0xFF84, 1); c.buttons.add(3); c.run(2); c.buttons.clear(); c.run(480); __import__("test_level_entry").enter_stage(c,0)
+        c.run(720)
+        if 0x880000<=address('Mars_VBlank')<0x900000:
+            # The complete mapped-ROM checksum outlasts the old fixed boot
+            # delay. Press Start only after the actual title is ready.
+            for _ in range(1080):
+                if c.byte(0xF600)==4:break
+                c.run(1)
+            else:raise AssertionError(('Mapped title did not become ready',c.byte(0xF600)))
+            c.run(120) # Title mode is published before its fade/input loop.
+        c.word(0xFF84, 1); c.buttons.add(3); c.run(2); c.buttons.clear(); c.run(480); __import__("test_level_entry").enter_stage(c,0)
         assert c.byte(0xF600) == 12 and c.byte(P+5) == 2, ('Gameplay bootstrap', c.byte(0xF600), c.byte(P+5))
         for i, value in enumerate(stem.with_suffix('.bin').read_bytes()): c.byte(executor_address+i, value)
         c.word(0xA3D0, 0); c.word(0xA3D2, 0); self.long(P, 0xFFFF0000|executor_address); c.run(2)

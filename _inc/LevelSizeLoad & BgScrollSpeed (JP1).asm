@@ -199,6 +199,14 @@ SetScreen:
 		move.w	d2,d1
 
 	SetScr_WithinRight:
+        ; Frame Selector's fixed room before uploading the first terrain.
+        ; Its left-hand player start otherwise sits inside the camera dead zone.
+        cmpi.b #6,(v_egg_encounter).w
+        bne.s @selectorLeftReady
+        cmp.w (v_limitleft2).w,d1
+        bge.s @selectorLeftReady
+        move.w (v_limitleft2).w,d1
+@selectorLeftReady:
 		move.w	d1,(v_screenposx).w ; set horizontal screen position
 
 		subi.w	#96,d0		; is Sonic within 96px of upper edge?

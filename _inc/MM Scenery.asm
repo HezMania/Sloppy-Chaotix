@@ -55,6 +55,9 @@ MM_LoadAnimationAtlas:
         move.w 4(a2),d0
         lsr.w #2,d0
         subq.w #1,d0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 @low:
         move.l (a0)+,(a1)+
         dbf d0,@low
@@ -63,6 +66,9 @@ MM_LoadAnimationAtlas:
         move.w 6(a2),d0
         lsr.w #2,d0
         subq.w #1,d0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 @high:
         move.l (a0)+,(a1)+
         dbf d0,@high
@@ -283,6 +289,8 @@ MM_AnimateEarly:
         jsr (MM_DrawPendingRow).l
         ; Row streaming owns/releases its own bus window. Restore the caller's
         ; VBlank ownership before animated-art and following palette DMA.
+        jsr (CBMD_CheckActive).l
+        beq.s @noPendingRow
         stopZ80
         waitZ80
 @noPendingRow:

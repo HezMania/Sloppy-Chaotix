@@ -11,23 +11,24 @@ CB_Kai_SourceBGArt: equ 928
  dcb.b $1D247C-*,0
 CB_Bank_cttz: incbin "32x/generated/boss-cttz-object-bank-packed.bin"
  even
- dcb.b $1E4084-*,0
+ dcb.b $1E405C-*,0
 CB_Selector_SourceBlocks: incbin "artunc/Chaotix Boss Arenas/Selector Source Blocks.bin"
  even
  even
- dcb.b $1E5184-*,0
-CB_Selector_SourceChunks: incbin "artunc/Chaotix Boss Arenas/Selector Source Chunks.kos"
+ dcb.b $1E515C-*,0
+CB_CTTZ_Blocks: incbin "artunc/Chaotix Boss Arenas/CTTZ Blocks.kos"
  even
  even
- dcb.b $1E5B98-*,0
-CB_CTTZ_RowIndices: incbin "artunc/Chaotix Boss Arenas/CTTZ RowIndices.bin"
+ dcb.b $1E59AA-*,0
+CB_Kai_ChunkRemap: incbin "artunc/Chaotix Boss Arenas/Kai ChunkRemap.bin"
  even
  even
- dcb.b $1E5CB8-*,0
-CB_CTTZ_Camera: dc.w $A0,$A0
+ dcb.b $1E5BAA-*,0
+CB_SSZ_RowIndices: incbin "artunc/Chaotix Boss Arenas/SSZ RowIndices.bin"
  even
- dcb.b $1E5CBC-*,0
-CB_CTTZ_Start: dc.w $140,$178
+ even
+ dcb.b $1E5CBA-*,0
+CB_Kai_Camera: dc.w $80,$80
  even
 CB_PackedLowEnd:
  if *>$1E5CC0

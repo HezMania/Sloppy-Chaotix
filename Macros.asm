@@ -30,6 +30,11 @@ locVRAM:	macro loc,controlport
 ; ---------------------------------------------------------------------------
 
 writeVRAM:	macro
+        if Hybrid32X
+        if ((\1&$FF0000)<>$FF0000)
+        inform 3,"ROM VRAM DMA must use the mapped-source RAM-trigger helper"
+        endc
+        endc
 		lea	(vdp_control_port).l,a5
 		move.l	#$94000000+(((\2>>1)&$FF00)<<8)+$9300+((\2>>1)&$FF),(a5)
 		move.l	#$96000000+(((\1>>1)&$FF00)<<8)+$9500+((\1>>1)&$FF),(a5)
@@ -45,6 +50,11 @@ writeVRAM:	macro
 ; ---------------------------------------------------------------------------
 
 writeCRAM:	macro
+        if Hybrid32X
+        if ((\1&$FF0000)<>$FF0000)
+        inform 3,"ROM CRAM DMA must use the mapped-source RAM-trigger helper"
+        endc
+        endc
 		lea	(vdp_control_port).l,a5
 		move.l	#$94000000+(((\2>>1)&$FF00)<<8)+$9300+((\2>>1)&$FF),(a5)
 		move.l	#$96000000+(((\1>>1)&$FF00)<<8)+$9500+((\1>>1)&$FF),(a5)

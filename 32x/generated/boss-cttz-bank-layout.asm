@@ -1,2 +1,2 @@
-BossCTTZPackedBytes: equ 56808
-BossCTTZTailCacheBytes: equ 7768
+BossCTTZPackedBytes: equ 55968
+BossCTTZTailCacheBytes: equ 8608

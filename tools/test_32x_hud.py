@@ -16,7 +16,7 @@ def scenario(region):
     emulator.test_rom = lambda: Path(os.environ.get('ENGINE_TEST_ROM', str(ROOT/'sonic-engine.32x'))).read_bytes()
     core = emulator.Core(CORE, region=region)
     _, _, sheet = png_pixels(ROOT/'artunc/HUD 32X.png', alpha=True)
-    core.run(720)
+    core.run(720);__import__("test_32x_sonic").wait_mapped_title(core)
     core.buttons.add(3)
     core.run(2)
     core.buttons.clear()

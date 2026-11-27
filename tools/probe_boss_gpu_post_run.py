@@ -7,11 +7,51 @@ import ctypes as C
 import hashlib,json,os,re,struct,sys
 from pathlib import Path
 import test_sound as em
-from test_32x_sonic import address
+from test_32x_sonic import address,physical_rom_offset,diagnostic_rom_address
 from test_level_entry import request_stage
 from probe_boss_pipeline_gpu_phases import instrument,assemble
+def sh2_rom_base():
+    return physical_rom_offset(address('Mars_SH2Program'))
+
+
 ROOT=Path(__file__).resolve().parents[1]
 LOG_START,LOG_END,CODE_START,STACK_FLOOR=0x3f200,0x3f400,0x3f400,0x3f700
+
+def expanded_native_records(records,catalogue):
+    """Observe the exact pre-bucket records of a sealed compound packet."""
+    if catalogue is None:return records
+    result=[];index=0;count=struct.unpack_from('>H',catalogue)[0]
+    while index<len(records):
+        sx,sy,tag=records[index]
+        if tag&0xfc07==0xc003 and index+1<len(records) and records[index+1][2]&0xc4ff==0xc4ff:
+            identity=(tag>>3)&127
+            sx=sx or 256;sy=sy or 256;scaled=(sx,sy)!=(256,256)
+            if identity==127:
+                consumed=7*(2 if scaled else 1)
+                assert index+consumed<=len(records)
+                inline=b''.join(struct.pack('>3H',*r)for r in records[index+2:index+consumed])
+                parts=[struct.unpack_from('>bbBB',inline,at)for at in range(0,28,4)]
+                assert all(p[2]==0x17 and p[3]==(0x80 if i==6 else 0)for i,p in enumerate(parts)), 'Malformed inline compound observation'
+            else:
+                assert identity<count,('Compound observation ID',identity,count)
+                start,end=struct.unpack_from('>2H',catalogue,2+identity*2)
+                assert end>=start and (end-start)%4==0
+                consumed=(end-start)//4*(2 if scaled else 1)
+                parts=[struct.unpack_from('>bbBB',catalogue,at)for at in range(start,end,4)]
+                assert all(not r[2] for r in records[index+2:index+consumed]),'Nonempty compound placeholders'
+            assert consumed>=2 and index+consumed<=len(records)
+            x,y,node=records[index+1];base=node&0xff80
+            for dy,dx,model,flip in parts:
+                if scaled:result.append((sx,sy,0xc001))
+                if base&0x100:dx=-dx
+                if base&0x200:dy=-dy
+                result.append(((x+dx)&65535,(y+dy)&65535,(base^((flip&3)<<8))|model))
+            index+=consumed
+        else:
+            if tag:result.append(records[index])
+            index+=1
+    assert len(result)<=128
+    return result
 
 def add_object_stage(image,listing,stage):
     """Time the original private call, including its actual owner/ACK waits.
@@ -20,14 +60,14 @@ def add_object_stage(image,listing,stage):
     tail jumps. Both tail targets overwrite R0 immediately. No drawable,
     sampling loop, cache operation, synchronization or frame predicate changes.
     """
-    assert stage in ('all','tag','hist','decodehist','decode','row0','body','word0','sprite','polygon','ring','particle','pool','wordhits')
+    assert stage in ('all','tag','hist','decodehist','decode','row0','body','word0','sprite','polygon','ring','particle','pool','wordhits','purgehits','codecmisses')
     def label(n):return int(re.search(r'^([0-9A-F]+)[^\n]*\b'+n+':',listing,re.M)[1],16)
     stem=ROOT/f'TEMPfolder/pipeline-gpu-phases-{os.getpid()}'
     source=stem.with_suffix('.asm').read_text()
     # Stage attribution needs render/READY only. Keep queued-FS/flip routines
     # original and reclaim their unused clone bytes, retaining the stack guard.
     source=source[:source.index('D_BossPipeArmQueued_BossPipeArmQueued:')]+source[source.index('DiagLog:'):]
-    if stage in ('hist','decodehist','pool','wordhits'):source=source[:source.index('DiagLog:')]+'DiagLog:\n rts\n nop\n lits\n'
+    if stage in ('hist','decodehist','pool','wordhits','purgehits','codecmisses'):source=source[:source.index('DiagLog:')]+'DiagLog:\n rts\n nop\n lits\n'
     source=source.replace(' mov.l r0,@(20,r1)\nDiagKeepPrevious:',
         ' mov.l r0,@(20,r1)\n mov #0,r0\n mov.l r0,@(24,r1)\n mov.l r0,@(28,r1)\nDiagKeepPrevious:')
     body=(ROOT/'32x/objects-sh2.asm').read_text().split('ObjectCTTZSpecialRecord:',1)[1].split('ObjectRecordRect:',1)[0]
@@ -35,7 +75,7 @@ def add_object_stage(image,listing,stage):
     body=body.replace('        bra ObjectResolvedModel\n        nop',f'        mov.l #${label("ObjectResolvedModel"):X},r0\n        jmp @r0\n        nop')
     body=body.replace('        bra ObjectAdvance\n        nop',f'        mov.l #${label("ObjectAdvance"):X},r0\n        jmp @r0\n        nop')
     body=body.replace('ObjectCTTZSpecialDone','StageObjectDone')
-    tests={'all':'','tag':'','decodehist':'','decode':'','row0':'','pool':'','wordhits':'','hist':' tst #128,r0\n bt StageSkip\n','body':' mov.w #179,r1\n cmp/eq r1,r0\n bf StageSkip\n',
+    tests={'all':'','tag':'','decodehist':'','decode':'','row0':'','pool':'','wordhits':'','purgehits':'','codecmisses':'','hist':' tst #128,r0\n bt StageSkip\n','body':' mov.w #179,r1\n cmp/eq r1,r0\n bf StageSkip\n',
            'word0':' mov.w #128,r1\n cmp/eq r1,r0\n bf StageSkip\n',
            'sprite':' tst #128,r0\n bt StageSkip\n',
            'polygon':' mov #38,r1\n cmp/hs r1,r0\n bf StageSkip\n mov #42,r1\n cmp/hi r1,r0\n bt StageSkip\n',
@@ -138,7 +178,7 @@ StageCallsFit:
  mov.w r0,@(2,r1)
 '''+helper[end:]
     if stage=='pool':
-        bank=address('CB_Bank_cttz');workspace=struct.unpack_from('>I',image,bank+44)[0]
+        bank=physical_rom_offset(address('CB_Bank_cttz'));workspace=struct.unpack_from('>I',image,bank+44)[0]
         start=helper.index(' mov.l #$FFFFFE81,r1',helper.index(' mov.l @(36,r15),r0'))
         end=helper.index('StageSkip:')
         helper=helper[:start]+f''' cmp/eq #36,r0
@@ -176,7 +216,7 @@ PoolMaxKept:
 '''+helper[end:]
     if stage in ('decode','decodehist'):helper=helper.replace(' jsr @r7\n nop',f' mov.l #${label("SSZDecodePose"):X},r0\n jsr @r0\n nop')
     if stage=='decodehist':
-        bank=address('CB_Bank_cttz');header=struct.unpack_from('>16I',image,bank)
+        bank=physical_rom_offset(address('CB_Bank_cttz'));header=struct.unpack_from('>16I',image,bank)
         helper=helper.replace('StageCall:\n','StageCall:\n mov r9,r0\n')
         lookup=f''' mov.l @(36,r15),r3
  mov.l #$1FFFFFFF,r0
@@ -202,7 +242,7 @@ StagePrimitiveFound:
         helper=helper.replace(' mov.l @(36,r15),r0\n and #127,r0\n',lookup)
     row_patch=None
     if stage=='row0':
-        native_bank=address('CB_Bank_cttz');header=struct.unpack_from('>16I',image,native_bank)
+        native_bank=physical_rom_offset(address('CB_Bank_cttz'));header=struct.unpack_from('>16I',image,native_bank)
         kernel_listing=Path(os.environ.get('BOSS_GPU_SYMBOLS',str(Path(os.environ['ENGINE_TEST_ROM']).with_suffix(''))+'-symbols'))/'boss-cttz-kernel-0.lst'
         kl=kernel_listing.read_text()
         local=lambda n:int(re.search(r'^([0-9A-F]+)[^\n]*\b'+n+':',kl,re.M)[1],16)
@@ -252,7 +292,7 @@ StageRowReturn:
 '''+post
     else:extra=helper if stage in ('decode','decodehist') else '\nStageObject:'+body+helper
     if stage=='wordhits':
-        native_bank=address('CB_Bank_cttz');header=struct.unpack_from('>16I',image,native_bank)
+        native_bank=physical_rom_offset(address('CB_Bank_cttz'));header=struct.unpack_from('>16I',image,native_bank)
         symbol_dir=Path(os.environ.get('BOSS_GPU_SYMBOLS',str(Path(os.environ['ENGINE_TEST_ROM']).with_suffix(''))+'-symbols'))
         kernel_offsets=json.loads((symbol_dir/'boss-cttz-render-source.json').read_text())['kernel_offsets']
         local=[]
@@ -337,13 +377,166 @@ StageRowReturn:
  nop
  lits
 '''
+    if stage=='purgehits':
+        native_bank=physical_rom_offset(address('CB_Bank_cttz'));header=struct.unpack_from('>16I',image,native_bank)
+        symbol_dir=Path(os.environ.get('BOSS_GPU_SYMBOLS',str(Path(os.environ['ENGINE_TEST_ROM']).with_suffix(''))+'-symbols'))
+        kernel_offsets=json.loads((symbol_dir/'boss-cttz-render-source.json').read_text())['kernel_offsets']
+        kl=[(symbol_dir/f'boss-cttz-kernel-{i}.lst').read_text()for i in(0,1)]
+        def local(cpu,name):return int(re.search(r'^([0-9A-F]+)[^\n]*\b'+name+':',kl[cpu],re.M)[1],16)
+        real=label('BGTexture')+kernel_offsets[1]+local(1,'BossParallelDraw')
+        extra=f'''PurgeSourceClass:
+ mov.l r0,@-r15
+ mov.l r1,@-r15
+ mov.l r2,@-r15
+ mov.l r3,@-r15
+ mov.l r4,@-r15
+ mov.l r5,@-r15
+ mov.l #$20000000+BossPipeState,r0
+ mov.l @(32,r0),r0
+ mov.w #128,r3
+ cmp/hs r3,r0
+ bf PurgeClassDone
+ mov #0,r5
+ mov.l @(20,r1),r0
+ cmp/pz r0
+ bt PurgeClassCount
+ mov.l @(48,r1),r4
+ mov.l #$1FFFFFFF,r0
+ and r0,r4
+ and r0,r2
+ cmp/hs r2,r4
+ bf PurgeClassLow
+ mov.l @(32,r2),r3
+ add r2,r3
+ mov #1,r5
+ cmp/hs r3,r4
+ bf PurgeClassCount
+ mov.l @(28,r2),r3
+ add r2,r3
+ mov #4,r5
+ cmp/hs r3,r4
+ bf PurgeClassCount
+ mov.w #72768/4,r3
+ shll2 r3
+ add r2,r3
+ mov #3,r5
+ cmp/hs r3,r4
+ bf PurgeClassCount
+ bra PurgeClassOther
+ nop
+PurgeClassLow:
+ mov.l #${label('SSZCacheFirstBase')+0x20000000:X},r0
+ mov.l @r0,r2
+ cmp/hs r2,r4
+ bf PurgeClassOther
+ mov.l #${label('SSZCacheFirstBytes')+0x20000000:X},r0
+ mov.l @r0,r3
+ add r2,r3
+ mov #2,r5
+ cmp/hs r3,r4
+ bf PurgeClassCount
+PurgeClassOther:
+ mov #5,r5
+PurgeClassCount:
+ shll2 r5
+ mov.l #$2603F200,r3
+ add r5,r3
+ mov.l @r3,r0
+ add #1,r0
+ mov.l r0,@r3
+PurgeClassDone:
+ mov.l @r15+,r5
+ mov.l @r15+,r4
+ mov.l @r15+,r3
+ mov.l @r15+,r2
+ mov.l @r15+,r1
+ mov.l @r15+,r0
+ mov.l #${real:X},r7
+ jmp @r7
+ nop
+ lits
+'''
+    if stage=='codecmisses':
+        decode_source=Path(os.environ.get('BOSS_GPU_DECODE_SOURCE',ROOT/'32x/ssz-renderer.asm'))
+        decoder=decode_source.read_text().split('SSZDecodeInto:',1)[1].split('SSZCacheFound:',1)[0]
+        decoder='SSZDecodeInto:'+decoder
+        direct=re.search(r'^([0-9A-F]+)[^\n]*\bSSZDirectPalette16:',listing,re.M)
+        assert direct is None or 'SSZDirectPalette16'in decoder, 'Set BOSS_GPU_DECODE_SOURCE to the immutable matching decoder source'
+        if direct is None and 'SSZPalette16Existing:'in decoder:
+            a=decoder.index('SSZPalette16:');b=decoder.index('SSZPalette16Existing:')+len('SSZPalette16Existing:')
+            decoder=decoder[:a]+'SSZPalette16:'+decoder[b:]
+        if direct:decoder=decoder.replace('SSZDirectPalette16','Miss_DirectExternal')
+        names=re.findall(r'^([A-Za-z_]\w*):',decoder,re.M)
+        for name in sorted(set(names),key=len,reverse=True):decoder=re.sub(r'\b'+name+r'\b','Miss_'+name,decoder)
+        saves=''.join(f' mov.l r{i},@-r15\n'for i in range(6))
+        restores=''.join(f' mov.l @r15+,r{i}\n'for i in reversed(range(6)))
+        decoder=decoder.replace('Miss_SSZSourceAddressReady:\n','Miss_SSZSourceAddressReady:\n sts.l pr,@-r15\n'+saves+' bsr MissLog\n nop\n'+restores+' lds.l @r15+,pr\n')
+        if direct:decoder+=f'\nMiss_DirectExternal:\n mov.l #${direct[1]},r5\n jmp @r5\n nop\n'
+        extra=decoder+('\nSSZDirectPalette16: equ $'+direct[1]+'\n'if direct else'')+f'''
+CommonLZDecode: equ ${label('CommonLZDecode'):X}
+WaterSelectRing: equ ${label('WaterSelectRing'):X}
+ObjectArtBank: equ ${label('ObjectArtBank'):X}
+MissLog:
+ mov.l #$20000000+BossPipeState,r0
+ mov.l @(32,r0),r0
+ mov.w #128,r3
+ cmp/hs r3,r0
+ bf MissLogDone
+ mov.l #${label('ObjectArtBank')+0x20000000:X},r0
+ mov.l @r0,r0
+ cmp/eq #13,r0
+ bf MissLogDone
+ mov r7,r4
+ mov.l #$1FFFFFFF,r0
+ and r0,r4
+ mov.l #BGTexture,r1
+ sub r1,r4
+ mov.l @(4,r1),r0
+ mov.l @(20,r1),r5
+ add r0,r1
+ mov #0,r3
+MissFind:
+ mov.l @r1,r0
+ cmp/eq r4,r0
+ bt MissRecord
+ add #16,r1
+ add #1,r3
+ dt r5
+ bf MissFind
+ mov #127,r3
+MissRecord:
+ shll2 r3
+ mov.l #$2603F200,r1
+ add r3,r1
+ mov.l @r1,r0
+ add #1,r0
+ mov.l r0,@r1
+MissLogDone:
+ rts
+ nop
+ lits
+'''
     extra=extra.replace(' mov.l #$FFFFFE80,r1\n mov.w #$A527,r0\n mov.w r0,@r1\n',
         ' mov.l #$FFFFFE80,r1\n mov.b @r1,r0\n tst #32,r0\n bf StageTimerEnabled\n mov.w #$A527,r0\n mov.w r0,@r1\nStageTimerEnabled:\n')
     code,clone_listing=assemble(stem.with_name(stem.name+'-stage'),source+equates+extra)
     end=CODE_START+len(code)
     assert end<STACK_FLOOR,('Stage instrumentation reaches stack floor',hex(end))
-    image=bytearray(image);image[0xa0000+CODE_START:0xa0000+end]=code
-    if stage in ('hist','decodehist','pool','wordhits'):image[0xa0000+LOG_START:0xa0000+LOG_END]=bytes(LOG_END-LOG_START)
+    image=bytearray(image);image[sh2_rom_base()+CODE_START:sh2_rom_base()+end]=code
+    if stage in ('hist','decodehist','pool','wordhits','purgehits','codecmisses'):image[sh2_rom_base()+LOG_START:sh2_rom_base()+LOG_END]=bytes(LOG_END-LOG_START)
+    if stage=='codecmisses':
+        target=int(re.search(r'^([0-9A-F]+)[^\n]*\bMiss_SSZDecodeInto:',clone_listing,re.M)[1],16)
+        jump,_=assemble(stem.with_name(stem.name+'-miss-jump'),f' org ${label("SSZDecodeInto"):X}\n mov.l #${target:X},r0\n jmp @r0\n nop\n lits\n')
+        assert len(jump)<=16
+        at=sh2_rom_base()+label('SSZDecodeInto')-0x06000000;image[at:at+len(jump)]=jump
+        struct.pack_into('>I',image,0x3dc,(end+3)&~3)
+        return bytes(image)
+    if stage=='purgehits':
+        target=int(re.search(r'^([0-9A-F]+)[^\n]*\bPurgeSourceClass:',clone_listing,re.M)[1],16)
+        offset=kernel_offsets[0]+local(0,'BossParallelMasterOffset')
+        assert struct.unpack_from('>I',image,native_bank+offset)[0]==real-label('BGTexture')
+        struct.pack_into('>I',image,native_bank+offset,target-label('BGTexture'))
+        struct.pack_into('>I',image,0x3dc,(end+3)&~3)
+        return bytes(image)
     if stage=='wordhits':
         for cpu in(0,1):
             target=int(re.search(r'^([0-9A-F]+)[^\n]*\bWord'+str(cpu)+':',clone_listing,re.M)[1],16)
@@ -361,7 +554,7 @@ StageRowReturn:
         return bytes(image)
     if stage in ('decode','decodehist'):
         target=int(re.search(r'^([0-9A-F]+)[^\n]*\bStageCall:',clone_listing,re.M)[1],16)
-        bank=address('CB_Bank_cttz');header=struct.unpack_from('>16I',image,bank)
+        bank=physical_rom_offset(address('CB_Bank_cttz'));header=struct.unpack_from('>16I',image,bank)
         needle=struct.pack('>I',label('SSZDecodePose'))
         offsets=[i for i in range(header[8],header[7],4)if image[bank+i:bank+i+4]==needle]
         assert len(offsets)==2,('Unexpected CTTZ decoder literal count',offsets)
@@ -371,7 +564,7 @@ StageRowReturn:
     target=int(re.search(r'^([0-9A-F]+)[^\n]*\bStageObject:',clone_listing,re.M)[1],16)
     jump,_=assemble(stem.with_name(stem.name+'-stage-jump'),f' org ${label("ObjectCTTZSpecialRecord"):X}\n mov.l #${target:X},r0\n jmp @r0\n nop\n lits\n')
     assert len(jump)<=16
-    at=0xa0000+label('ObjectCTTZSpecialRecord')-0x06000000;image[at:at+len(jump)]=jump
+    at=sh2_rom_base()+label('ObjectCTTZSpecialRecord')-0x06000000;image[at:at+len(jump)]=jump
     struct.pack_into('>I',image,0x3dc,(end+3)&~3)
     return bytes(image)
 
@@ -383,22 +576,53 @@ def patch(original,listing):
     if os.environ.get('BOSS_GPU_STAGE'):
         image=bytearray(add_object_stage(image,listing,os.environ['BOSS_GPU_STAGE']))
         for name in ('BossPipeArmQueued','BossPipePaletteCommit'):
-            at=0xa0000+int(re.search(r'^([0-9A-F]+)[^\n]*\b'+name+':',listing,re.M)[1],16)-0x06000000
+            at=sh2_rom_base()+int(re.search(r'^([0-9A-F]+)[^\n]*\b'+name+':',listing,re.M)[1],16)-0x06000000
             image[at:at+16]=original[at:at+16]
     end=struct.unpack_from('>I',image,0x3dc)[0]
     assert CODE_START<end<STACK_FLOOR,('SH2 clone reaches Slave stack floor',hex(end))
     assert LOG_END==CODE_START and LOG_END-LOG_START==16*32
     # The ordinary MM packer owns DF200 onward. Never extend the shared boot
     # load over that live ROM. A one-time SH2 bootstrap uses audited free ROM.
-    source_base=0x95000
-    payload=bytes(image[0xa0000+LOG_START:0xa0000+end])
-    assert len(payload)%4==0 and source_base+len(payload)<=0x95800
-    assert original[source_base:source_base+len(payload)]==b'\xff'*len(payload),'Diagnostic bootstrap source gap is occupied'
-    image[0xa0000+LOG_START:0xa0000+end]=original[0xa0000+LOG_START:0xa0000+end]
+    payload=bytes(image[sh2_rom_base()+LOG_START:sh2_rom_base()+end])
+    assert len(payload)%4==0
+    if 0x880000<=address('Mars_VBlank')<0x900000:
+        # This diagnostic runs separately from native/IRQ profilers. Its
+        # transition-only bootstrap data owns the allocator's whole FF reserve.
+        cpu=diagnostic_rom_address(size=4096)
+        source_ranges=[(physical_rom_offset(cpu),physical_rom_offset(cpu)+4096)]
+    else:
+        # Compact-compound native code may own95200..95400. Only these audited
+        # diagnostic subranges are candidates; never overwrite a live helper.
+        source_ranges=[(0x95000,0x95800),(0x95400,0x95800)]
+        # Newer builds own the start of the audited DAC-tail hole with the ring
+        # solver. Only its exported end through the next song boundary is free.
+        try:
+            ring_floor_end=address('CB_RingFloorROMEnd')
+        except AssertionError:
+            ring_floor_end=None
+        if ring_floor_end is not None:
+            assert 0x95800<=ring_floor_end<=0x96000
+            native_tail_end=ring_floor_end
+            for helper_end in ('BPN_RingAppendROMEnd','CB_SqrtROMEnd','CB_SSZCompoundROMEnd'):
+                try:
+                    native_tail_end=max(native_tail_end,address(helper_end))
+                except AssertionError:
+                    pass
+            assert ring_floor_end<=native_tail_end<=0x96000
+            source_ranges.append(((native_tail_end+3)&~3,0x96000))
+    source_base=next((base for base,limit in source_ranges
+        if base+len(payload)<=limit and
+        original[base:base+len(payload)]==b'\xff'*len(payload)),None)
+    assert source_base is not None,'No audited diagnostic bootstrap source gap fits the payload'
+    restore_end=STACK_FLOOR if os.environ.get('BOSS_GPU_STAGE')in('purgehits','codecmisses')else end
+    # The short source-class clone can be smaller than instrument()'s initial
+    # full clone. Remove its unused temporary tail too; those ROM bytes belong
+    # to MM and are never part of the bootstrap payload.
+    image[sh2_rom_base()+LOG_START:sh2_rom_base()+restore_end]=original[sh2_rom_base()+LOG_START:sh2_rom_base()+restore_end]
     image[source_base:source_base+len(payload)]=payload
     def label(name):
         return int(re.search(r'^([0-9A-F]+)[^\n]*\b'+name+':',listing,re.M)[1],16)
-    site=0xa0000+label('BossPipeRead')-0x06000000
+    site=sh2_rom_base()+label('BossPipeRead')-0x06000000
     # The instrumenter's absolute jump literal identifies its cloned entry.
     clone_listing=(ROOT/f'TEMPfolder/pipeline-gpu-phases-{os.getpid()}.lst').read_text()
     entry=int(re.search(r'^([0-9A-F]+)[^\n]*\bD_BossPipeRead_BossPipeRead:',clone_listing,re.M)[1],16)
@@ -438,14 +662,14 @@ PostRunInstalled: dc.l 0
 ''')
     bootstrap_end=bootstrap_start+len(code)
     assert bootstrap_end<=LOG_START,('Bootstrap exceeds unused shared tail',hex(bootstrap_end))
-    assert original[0xa0000+bootstrap_start:0xa0000+bootstrap_end]==b'\xff'*len(code)
-    image[0xa0000+bootstrap_start:0xa0000+bootstrap_end]=code
+    assert original[sh2_rom_base()+bootstrap_start:sh2_rom_base()+bootstrap_end]==b'\xff'*len(code)
+    image[sh2_rom_base()+bootstrap_start:sh2_rom_base()+bootstrap_end]=code
     jump,_=assemble(stem.with_name(stem.name+'-jump'),f' org ${label("BossPipeRead"):X}\n mov.l #${0x06000000+bootstrap_start:X},r0\n jmp @r0\n nop\n lits\n')
     assert len(jump)<=16
     image[site:site+len(jump)]=jump
     struct.pack_into('>I',image,0x3dc,bootstrap_end)
     struct.pack_into('>H',image,0x18e,sum(struct.unpack('>'+str((len(image)-512)//2)+'H',image[512:]))&65535)
-    assert image[0xa0000+LOG_START:0xa0000+STACK_FLOOR]==original[0xa0000+LOG_START:0xa0000+STACK_FLOOR],'Live MM ROM was modified'
+    assert image[sh2_rom_base()+LOG_START:sh2_rom_base()+STACK_FLOOR]==original[sh2_rom_base()+LOG_START:sh2_rom_base()+STACK_FLOOR],'Live MM ROM was modified'
     return bytes(image),dict(original_shared_bytes=old_length,logger_start=LOG_START,logger_end=LOG_END,
         code_start=CODE_START,code_end=end,code_bytes=end-CODE_START,stack_floor=STACK_FLOOR,
         bootstrap_start=bootstrap_start,bootstrap_end=bootstrap_end,bootstrap_source_rom=source_base,
@@ -492,12 +716,15 @@ def main(encounter,frames=1800,busy=False):
         assert not c.word(0x7bac),('Pipeline fault',c.word(0x7bac))
         if c.word(0x7b82)==2 and c.word(0x7bae) and long(0x7bb4)>=120:break
     else:raise AssertionError('Cold pipeline did not prime')
-    frame_sets={};asset=None
+    frame_sets={};asset=None;compound_catalogue=None
     if encounter==5:
         symbol_dir=Path(os.environ.get('BOSS_GPU_SYMBOLS',str(path.with_suffix(''))+'-symbols'))
         asset=json.loads((symbol_dir/'boss-cttz-render-source.json').read_text())
-        bank=address('CB_Bank_cttz')
+        bank=physical_rom_offset(address('CB_Bank_cttz'))
         primitive_flags=[struct.unpack_from('>H',original,bank+asset['primitive_base']+i*16+14)[0]for i in range(len(asset['primitives']))]
+        if 'compound_catalog_offset' in asset:
+            at=bank+asset['compound_catalog_offset']
+            compound_catalogue=original[at:at+asset['compound_catalog_bytes']]
     def observe(video):
         if asset:
             for slot in (0x3c00,0x4e00):
@@ -507,11 +734,12 @@ def main(encounter,frames=1800,busy=False):
                 if key in frame_sets:continue
                 count=c.word(slot+0x20);assert count<=128
                 records=[tuple(c.word(slot+0x64+i*6+j*2)for j in range(3))for i in range(count)]
+                records=expanded_native_records(records,compound_catalogue)
                 tags=[record[2]for record in records]
                 ids=sorted(set(tag&127 for tag in tags if tag&0xc400==0xc400 and tag&128))
                 assert all(i<len(asset['models'])for i in ids),ids
                 primitives=sorted(set(part[2]for i in ids for part in asset['models'][i][4]))
-                lz=[p for p in primitives if primitive_flags[p]not in(3,4)]
+                lz=[p for p in primitives if primitive_flags[p]not in(3,4,5)]
                 size=sum(asset['primitives'][p][1]*asset['primitives'][p][2]for p in lz)
                 visible=set();camx=c.word(slot+0x4c)&0x3fff;camy=c.word(slot+0x4e)&0xfff
                 signed=lambda v:(v+32768)%65536-32768
@@ -526,10 +754,11 @@ def main(encounter,frames=1800,busy=False):
                     left=signed(x)-camx+trunc(dx*256,sx);top=signed(y)-camy+trunc(dy*256,sy)
                     width=(w*256+sx-1)//sx;height=(h*256+sy-1)//sy
                     if left<320 and top<224 and left+width>0 and top+height>0:visible.add(model)
-                visible_primitives=sorted(set(part[2]for i in visible for part in asset['models'][i][4]if primitive_flags[part[2]]not in(3,4)))
+                visible_primitives=sorted(set(part[2]for i in visible for part in asset['models'][i][4]if primitive_flags[part[2]]not in(3,4,5)))
                 visible_size=sum(asset['primitives'][p][1]*asset['primitives'][p][2]for p in visible_primitives)
                 frame_sets[key]=dict(video=video,epoch=key[0],ticket=key[1],records=count,models=ids,LZ_primitives=lz,decoded_bytes=size,
-                    visible_models=sorted(visible),visible_LZ_primitives=visible_primitives,visible_decoded_bytes=visible_size,ring_specials=tags.count(0xdc20))
+                    visible_models=sorted(visible),visible_LZ_primitives=visible_primitives,visible_decoded_bytes=visible_size,ring_specials=tags.count(0xdc20),
+                    ordered_native_records=records,camera=[camx,camy],ring_phase=(c.word(slot+0x54)>>10)&7)
         return dict(video=video,native=c.word(0xfe04),mode=c.word(0x7b82),epoch=c.word(0x7b84),
             fault=c.word(0x7bac),counters=[long(a)for a in(0x7bb0,0x7bb4,0x7bb8,0x7bbc)],
             transport_command=c.word(0x7bce),
@@ -557,7 +786,7 @@ def main(encounter,frames=1800,busy=False):
     for i in range(16):
         values=list(struct.unpack_from('>8I',ram,LOG_START+i*32))
         ticket,epoch,start,ready,queued,flip,stage_ticks,stage_calls=values
-        if os.environ.get('BOSS_GPU_STAGE') in ('hist','decodehist','pool','wordhits') or ticket==0xffffffff or start==0xffffffff:continue
+        if os.environ.get('BOSS_GPU_STAGE') in ('hist','decodehist','pool','wordhits','purgehits','codecmisses') or ticket==0xffffffff or start==0xffffffff:continue
         matches=[o for o in observations if any(s[1]==epoch and s[2]==ticket for s in o['slots'])]
         finite=lambda v:v!=0xffffffff and 0<=v<=255
         events.append(dict(ticket=ticket,epoch=epoch,wdt=values[2:6],
@@ -575,6 +804,8 @@ def main(encounter,frames=1800,busy=False):
         supersedes='Old per-video serialized GPU phase profiles are invalid as causal evidence: their loader extension also overwrote live MM ROM at DF200 onward.',
         base_rom_sha256=hashlib.sha256(original).hexdigest(),instrumented_rom_sha256=hashlib.sha256(image).hexdigest(),
         events=events,histogram=histogram,word_fastpath_stats=[dict(zip(('unflipped_fail','unflipped_success','mirrored_fail','mirrored_success','failure_Xscale','failure_Yscale','failure_leftclip','failure_width'),struct.unpack_from('>8I',ram,LOG_START+cpu*128)))for cpu in(0,1)]if os.environ.get('BOSS_GPU_STAGE')=='wordhits'else None,particle_pool_stats=dict(zip(('max_count','sample_calls','reserved_calls','reserved_empty_calls'),struct.unpack_from('>4I',ram,LOG_START)))if os.environ.get('BOSS_GPU_STAGE')=='pool'else None,histogram_index_kind='primitive'if os.environ.get('BOSS_GPU_STAGE')=='decodehist'else'model',histogram_first_ticket=128 if histogram else None,
+        codec_misses=[dict(primitive=i,misses=v)for i,v in enumerate(struct.unpack_from('>128I',ram,LOG_START))if v]if os.environ.get('BOSS_GPU_STAGE')=='codecmisses'else None,
+        prepared_source_classes=dict(zip(('geometry_purge','resident_skip_eligible','cache_prefix_purge','cache_tail_purge','mutable_private_purge','other_source_purge'),struct.unpack_from('>6I',ram,LOG_START)))if os.environ.get('BOSS_GPU_STAGE')=='purgehits'else None,
         native_sealed_frame_sets=list(frame_sets.values()),native_max_LZ_working_set=max((f['decoded_bytes']for f in frame_sets.values()),default=None),
         native_max_visible_LZ_working_set=max((f['visible_decoded_bytes']for f in frame_sets.values()),default=None),observations=observations)
     suffix='-'+os.environ['BOSS_GPU_STAGE'] if os.environ.get('BOSS_GPU_STAGE') else ''

@@ -212,14 +212,24 @@ Island_PaletteCycle:
  bra.w Island_ApplyPalette
 @done:rts
 Island_ApplyPalette:
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         move.w (a0)+,d6
         subq.w #1,d6
-        bmi.s @done
+        bmi.w @done
         lea (v_pal_dry).w,a1
         lea (v_pal_buffer).w,a3
 @color:
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         move.w (a0)+,d3
         movea.l (a0)+,a2
+        if Hybrid32X
+        jsr (Mars_UnmapA0).l
+        jsr (Mars_MapA2).l
+        endc
         moveq #0,d0
         moveq #0,d1
         move.b 1(a3),d0

@@ -63,7 +63,46 @@ MM_UnpackChunks:
         endc
         clr.b (v_mm_candidate_valid).w
         lea (v_128x128).l,a1
+        bsr.w MM_UnpackWords
+        bra.w MM_EggCompactCollision
+; The classified MM5 solid IDs128..195 would overlap Mode2 slots120..191.
+; Copy their exact collision words to unused low IDs40..107 before gameplay.
+; Visible layout IDs and compiled artwork rows remain unchanged.
+MM_EggCompactCollision:
+        if MM_ChunkTopClassified
+        move.w sr,-(sp)
+        cmpi.b #1,(v_egg_encounter).w
+        bne.s @done
+        cmpi.w #$504,(v_zone).w
+        bne.s @done
+        movem.l d0/a0-a1,-(sp)
+        lea (v_128x128+128*128).l,a0
+        lea (v_128x128+MM_EggCollisionFirst*128).l,a1
+        move.w #MM_EggCollisionCount*32-1,d0
+@copy: move.l (a0)+,(a1)+
+        dbf d0,@copy
+        movem.l (sp)+,d0/a0-a1
+@done: move.w (sp)+,sr
+        endc
+        rts
+; D1 is a classified layout ID. Callers gate encounter1; unknown IDs retain
+; their old address. Floor/wall/ring math and the original source shapes stay.
+MM_EggCollisionChunk:
+        if MM_ChunkTopClassified
+        cmpi.b #4,(v_act).w
+        bne.s @done
+        cmpi.w #128,d1
+        blo.s @done
+        cmpi.w #128+MM_EggCollisionCount,d1
+        bhs.s @done
+        subi.w #MM_EggCollisionOffset,d1
+@done:
+        endc
+        rts
 MM_UnpackWords:
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 @next:
         move.w (a0)+,d0
         beq.s @done
@@ -273,6 +312,10 @@ MM_BGFindNearestTile:
         bhs.s @blank
         lea (v_lvllayout+10).w,a1
         jsr (LevelLayoutByteAt128).l
+        cmpi.b #1,(v_egg_encounter).w
+        bne.s @normalChunk
+        bsr.w MM_EggCollisionChunk
+@normalChunk:
         lsl.w #7,d1
         move.w d2,d0
         andi.w #$70,d0

@@ -101,6 +101,9 @@ CBMD_VBlankEnd:
 ; a0 payload, d1 even byte length, d2 exact VDP write command, d3 stride.
 CBMD_Capture:
  movem.l d0-d4/a0-a2,-(sp)
+ if Hybrid32X
+ jsr (Mars_MapA0).l
+ endc
  movea.l (CBMD_Cursor).l,a1
  movea.l a1,a2
  moveq #0,d0
@@ -344,9 +347,31 @@ CBMD_HInt:
  move.w (sp)+,d0
  rts
 CBMD_HScroll:
- movem.l d0-d3/a0,-(sp)
+ movem.l d0-d3/a0-a1,-(sp)
  lea (v_hscrolltablebuffer).w,a0
  move.w #$380,d1
+ move.w #vram_hscroll,d2
+ ; Only an owned main producer may omit a table already sealed in this epoch.
+ tst.b (CBMD_MainInProgress).l
+ beq.s @full
+ jsr (CB_BBZHScrollEligible).l
+ bne.s @full
+ lea (CB_BBZGeneratedHScroll).l,a1
+ cmpi.w #CB_BBZScrollKeyMagic,6(a1)
+ bne.s @full
+ move.w (BPN_Epoch).l,d0
+ cmp.w (a1),d0
+ bne.s @full
+ move.l (a1),d0
+ cmp.l 8(a1),d0
+ bne.s @full
+ move.l 4(a1),d0
+ cmp.l 12(a1),d0
+ bne.s @full
+ ; Retain the original DMA completion literals and software command latch.
+ jsr (CB_BBZReuseHScrollDMA).l
+ bra.s @done
+@full:
  cmpi.b #id_CTZ,(v_zone).w
  bhs.s @upload
  cmpi.b #id_AA,(v_zone).w
@@ -355,7 +380,8 @@ CBMD_HScroll:
 @upload:
  move.w #vram_hscroll,d2
  jsr (BBZ_UploadArt).l
- movem.l (sp)+,d0-d3/a0
+@done:
+ movem.l (sp)+,d0-d3/a0-a1
  rts
 CBMD_SonicArt:
  movem.l d0-d3/a0,-(sp)
@@ -812,6 +838,21 @@ CBMD_MainSeal:
  bsr.w BP_MD_End
  movea.l (CBMD_Slot).l,a0
  jsr (BPN_EndCapture).l
+ ; EndCapture publishes MDReady exactly when Error=0. Never cache a failure.
+ tst.w (CBMD_Error).l
+ bne.s @notSealed
+ jsr (CB_BBZHScrollEligible).l
+ bne.s @notSealed
+ lea (CB_BBZGeneratedHScroll).l,a1
+ cmpi.w #CB_BBZScrollKeyMagic,6(a1)
+ bne.s @notSealed
+ move.w (BPN_Epoch).l,d0
+ cmp.w (a1),d0
+ bne.s @notSealed
+ cmp.w BPN_SceneEpoch(a0),d0
+ bne.s @notSealed
+ jsr (CB_BBZCopySealedHScrollKey).l
+@notSealed:
  clr.l (BPN_CaptureSlot).l
  clr.b (CBMD_MainInProgress).l
 CBMD_MainRestore:

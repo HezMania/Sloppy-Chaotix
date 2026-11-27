@@ -19,11 +19,11 @@
  tst.b ($FFFF7FFC).l
  bne.s publish_done
  movem.l d0-d7/a0-a4,-(sp)
- jmp ($910).l
+ jmp ($880928).l
  publish_done:rts
  org $FFFFA550
  tst.b ($FFFF7FFC).l
  bne.s consume_done
  cmpi.b #12,($FFFFF600).w
- jmp ($8BE).l
+ jmp ($8808B6).l
  consume_done:rts

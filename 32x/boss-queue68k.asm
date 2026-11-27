@@ -44,6 +44,13 @@ CB_Queue:
 @kaiFieldBack:
  move.w #$3800,d3
 @depthReady:
+ ; SSZ's flat backing panels must precede its original detailed sprites.
+ ; Retail's downward-built packet is consumed forward by the SH2, so its
+ ; source layer order is the inverse of the former native bucket mapping.
+ cmpi.b #3,(v_egg_encounter).w
+ bne.s @sourceDepthReady
+ eori.w #$3800,d3
+@sourceDepthReady:
  cmpi.b #3,(v_egg_encounter).w
  bne.s @ordinarySource
  cmpi.w #$110,6(a6)
@@ -112,6 +119,17 @@ CB_Queue:
 @done:rts
 
 CB_QueueCompound:
+ cmpi.b #2,(v_egg_encounter).w
+ beq.s @compact
+ cmpi.b #5,(v_egg_encounter).w
+ bne.s CB_QueueCompoundOriginal
+@compact:
+ tst.w (BPN_FullRecordFlag).l
+ beq.s CB_QueueCompoundOriginal
+ jsr (CB_QueueCTTZCompound).l
+ bcs.s CB_QueueCompoundOriginal
+ rts
+CB_QueueCompoundOriginal:
  move.l $10(a6),d0
  andi.l #$00FFFFFF,d0
  movea.l d0,a1
@@ -602,14 +620,30 @@ CB_ResetPalette:
  movem.l (sp)+,d0-d1/a1-a2
  rts
 
-CB_LoadPalette:
 CB_QueuePalette:
+ ; Retail sub_8B4B36 enters DBF before copying: D1 is the color count.
+ ; LoadMarsPalette instead copies D1+1. Keep both original APIs distinct.
+ tst.w d1
+ beq.s @empty
+ move.w d1,-(sp)
+ subq.w #1,d1
+ bsr.w CB_LoadPalette
+ move.w (sp)+,d1
+@empty:
+ rts
+CB_LoadPalette:
  movem.l d0-d7/a0-a3,-(sp)
  move.w d0,d4
  move.w d1,d6
 @color:
  move.w (a0)+,d5
  ori.w #$8000,d5
+ cmpi.b #3,(v_egg_encounter).w
+ bne.s @priorityReady
+ cmpi.w #121,d4
+ bne.s @priorityReady
+ andi.w #$7FFF,d5 ; PRI0 counterpart of retail PRI1 MD reveal mask.
+@priorityReady:
  cmpi.w #160,d4
  bhs.s @next
  move.w d4,d0
@@ -691,7 +725,7 @@ CB_QueueColor:
  movem.l d0-d2/a0,-(sp)
  move.w d1,-(sp)
  movea.l sp,a0
- moveq #0,d1
+ moveq #1,d1
  bsr.w CB_QueuePalette
  addq.w #2,sp
  movem.l (sp)+,d0-d2/a0

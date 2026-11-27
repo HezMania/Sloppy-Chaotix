@@ -38,13 +38,14 @@ def main(serialize_vdp=False):
  decode=int(re.search(r'^([0-9A-F]+)[^\n]*\bSSZDecodePose:',listing,re.M)[1],16)
  phase=int(re.search(r'^([0-9A-F]+)[^\n]*\bRingPhase:',listing,re.M)[1],16)
  camera=int(re.search(r'^([0-9A-F]+)[^\n]*\bCameraOffset:',listing,re.M)[1],16)
+ nodes=int(re.search(r'^([0-9A-F]+)[^\n]*\bObjectBucketNodes:',listing,re.M)[1],16)
  buckets=int(re.search(r'^([0-9A-F]+)[^\n]*\bObjectBucketHeads:',listing,re.M)[1],16)
  ready=int(re.search(r'^([0-9A-F]+)[^\n]*\bObjectBucketsReady:',listing,re.M)[1],16)
  packed=int(re.search(r'^([0-9A-F]+)[^\n]*\bPackedFrame:',listing,re.M)[1],16)
  frame=int(re.search(r'^([0-9A-F]+)[^\n]*\bObjectFrame:',listing,re.M)[1],16)
  frame_count=int(re.search(r'^([0-9A-F]+)[^\n]*\bObjectFrameCount:',listing,re.M)[1],16)
  models=int(re.search(r'^([0-9A-F]+)[^\n]*\bObjectModels:',listing,re.M)[1],16)
- (OUT/'egg-runtime.asm').write_text(f'BossPaletteTargetAddress: equ ${target+0x20000000:08X}\nEggDecodePoseAddress: equ ${decode:08X}\nEggRingPhaseAddress: equ ${phase+0x20000000:08X}\nEggCameraAddress: equ ${camera+0x20000000:08X}\nEggModelsAddress: equ ${models:08X}\nEggObjectFrameAddress: equ ${frame+0x20000000:08X}\nEggObjectCountAddress: equ ${frame_count+0x20000000:08X}\nEggPackedFrameAddress: equ ${packed+0x20000000:08X}\nEggBucketsAddress: equ ${buckets+0x20000000:08X}\nEggBucketsReadyAddress: equ ${ready+0x20000000:08X}\nEggMasterMode: equ 0\nEggSerializeVDP: equ {int(serialize_vdp)}\n')
+ (OUT/'egg-runtime.asm').write_text(f'BossPaletteTargetAddress: equ ${target+0x20000000:08X}\nEggDecodePoseAddress: equ ${decode:08X}\nEggRingPhaseAddress: equ ${phase+0x20000000:08X}\nEggCameraAddress: equ ${camera+0x20000000:08X}\nEggModelsAddress: equ ${models:08X}\nEggObjectFrameAddress: equ ${frame+0x20000000:08X}\nEggObjectCountAddress: equ ${frame_count+0x20000000:08X}\nEggPackedFrameAddress: equ ${packed+0x20000000:08X}\nEggBucketsAddress: equ ${buckets+0x20000000:08X}\nEggBucketNodesAddress: equ ${nodes+0x20000000:08X}\nEggBucketsReadyAddress: equ ${ready+0x20000000:08X}\nEggMasterMode: equ 0\nEggSerializeVDP: equ {int(serialize_vdp)}\n')
  common=json.loads((OUT/'object-frame-report.json').read_text());pixels=(OUT/'object-pixels.bin').read_bytes();ring=bytearray()
  for pose in range(1,9):
   x,y,primitive,flip=common['models'][str(pose)][0];at,w,h=common['primitives'][primitive]
@@ -89,3 +90,6 @@ if __name__=='__main__':
  parser=argparse.ArgumentParser(description=__doc__)
  parser.add_argument('--serialize-vdp',action='store_true',help='Visual diagnostic only: finish master polygons before slave writes any object pixels')
  main(parser.parse_args().serialize_vdp)
+
+
+

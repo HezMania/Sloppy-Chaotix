@@ -1,6 +1,8 @@
 ; PIC Egg Barrier polygon rasterizer. Records carry the original vertices.
 ; r1=last vertex record; r0=tag, r2=bank, r3=frame origin, r4=rect counter.
         include "32x/generated/egg-runtime.asm"
+; Other boss kernels specialize this template with their own parallel pass.
+EggOrderedCockpit: equ 1-EggSerializeVDP
 EggSplitY: equ 80
         org 0
 EggBankInit:
@@ -84,6 +86,14 @@ EggDiagnosticWaitMaster:
         mov.l r7,@(56,r14)
         mov.l r3,@r14
         mov.l r4,@(48,r14)
+        if EggMasterMode=0
+        if EggOrderedCockpit
+        mov.l #EggCockpitAck,r3
+        add r7,r3
+        mov #0,r0
+        mov.l r0,@r3
+        endc
+        endc
         mov r5,r0
         and #255,r0
         cmp/eq #32,r0
@@ -551,6 +561,23 @@ EggMoreRows:
         bra KFillRow
         nop
 KReturn:
+        if EggMasterMode=0
+        if EggOrderedCockpit
+        mov.l @(56,r14),r1
+        mov.l #EggCockpitAck,r0
+        add r0,r1
+        mov.l @r1,r2
+        tst r2,r2
+        bt EggNoCockpitAck
+        mov #0,r0
+        mov.l r0,@r1
+        mov.l #$24000200,r1
+        mov.l @r1,r0 ; finish the full-height sprite before front panels
+        mov.l #EggBucketsReadyAddress,r1
+        mov.l r2,@r1
+EggNoCockpitAck:
+        endc
+        endc
         mov #0,r1
         lds.l @r15+,pr
         rts
@@ -558,6 +585,11 @@ KReturn:
         lits
         cnop 0,4
 KState: dcb.l 16,0
+        if EggMasterMode=0
+        if EggOrderedCockpit
+EggCockpitAck: dc.l 0 ; private kernel scratch, no shared decode-cache ownership
+        endc
+        endc
 KVertices: dcb.l 16,0
 EggEdges: dcb.l 10,0
 
@@ -684,7 +716,11 @@ EggRingLong:
         lits
 
 EggClear:
-        if EggMasterMode=0
+        if EggMasterMode
+        ; No header or published callback targets this second-copy entry.
+        rts
+        nop
+        else
         tst r3,r3
         bf EggOrdinaryClear
         mov.l #EggMasterEntry-EggClear,r2
@@ -692,7 +728,6 @@ EggClear:
         jmp @r2
         nop
 EggOrdinaryClear:
-        endc
         mov.l @(56,r1),r0
         add r1,r0
         mov.l #$20000000,r5
@@ -738,6 +773,7 @@ CTTZClearNext:
         rts
         nop
         lits
+        endc
 
 
 EggLZDecode:
@@ -1010,14 +1046,34 @@ EggOriginalSine: incbin "32x/generated/aa-original-sine.bin"
 ; The source uses inverse Q8 sprite scales for the foreground escape.
 ; Decode immutable source pixels once; sample the resident pixels directly.
 EggScaled:
-        ; Cockpit sprites span the CPU split. Finish the top polygon pass
-        ; before compositing them, so a late polygon cannot cover the pilot.
+        if EggMasterMode=0
+        ; Wait only for preceding top-half panels. Later front panels must
+        ; remain able to cover the cockpit, matching the source draw order.
         mov.l #EggBucketsReadyAddress,r0
+        if EggOrderedCockpit
+        mov.l #EggObjectFrameAddress,r2
+        mov r1,r3
+        sub r2,r3
+        mov.l #$10000,r2
+        add r2,r3
+EggCockpitWaitRecord:
+        mov.l @r0,r2
+        cmp/eq r3,r2
+        bf EggCockpitWaitRecord
+        mov.l #$10000,r2
+        add r2,r3
+        mov.l @(56,r14),r2
+        mov.l #EggCockpitAck,r0
+        add r2,r0
+        mov.l r3,@r0
+        else
 EggCockpitWaitMaster:
         mov.l @r0,r2
         mov #2,r3
         cmp/eq r3,r2
         bf EggCockpitWaitMaster
+        endc
+        endc
         mov.l @(56,r14),r7
         mov #0,r0
         mov.l r0,@(60,r14)

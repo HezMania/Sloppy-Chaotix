@@ -313,6 +313,32 @@ GameProgram:
 		beq.w	GameInit	; if yes, branch
 
 CheckSumCheck:
+        if Hybrid32X
+        ; Read the complete physical cartridge through the enabled bank window.
+        ; The low BIOS vector page is not cartridge memory after ADEN is set.
+        moveq #0,d1
+        moveq #0,d2
+        move.l #(EndOfRom-$200)/2,d0
+        movea.l #$900200,a0
+@bank:  move.w d2,($A15104).l
+        move.l #$80000,d3
+        tst.w d2
+        bne.s @sum
+        subi.l #$100,d3
+@sum:   add.w (a0)+,d1
+        subq.l #1,d0
+        beq.s @summed
+        subq.l #1,d3
+        bne.s @sum
+        addq.w #1,d2
+        movea.l #$900000,a0
+        bra.s @bank
+@summed:
+        clr.w ($A15104).l
+        movea.l #$880000+Checksum,a1
+        cmp.w (a1),d1
+        bne.w CheckSumError
+        else
 		movea.l	#EndOfHeader,a0	; start	checking bytes after the header	($200)
 		movea.l	#RomEndLoc,a1	; stop at end of ROM
 		move.l	(a1),d0
@@ -325,6 +351,7 @@ CheckSumCheck:
 		movea.l	#Checksum,a1	; read the checksum
 		cmp.w	(a1),d1		; compare checksum in header to ROM
 		bne.w	CheckSumError	; if they don't match, branch
+        endc
 
 	CheckSumOk:
 		lea	($FFFFFE00).w,a6
@@ -499,6 +526,9 @@ ShowErrorMessage:
 		lea	(vdp_data_port).l,a6
 		locVRAM	$F800
 		lea	(Art_Text).l,a0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 		move.w	#$27F,d1
 	@loadgfx:
 		move.w	(a0)+,(a6)
@@ -592,7 +622,11 @@ Art_Text:	incbin	"artunc\menutext.bin" ; text used in level select and debug mod
 ; Vertical interrupt
 ; ---------------------------------------------------------------------------
 
+Mars_VBlankVector:
 VBlank:
+        if Hybrid32X
+        move.w ($A15104).l,-(sp) ; nested IRQ owns and restores its far-data bank
+        endc
 		movem.l	d0-a6,-(sp)
         jsr (CBMD_VBlankBegin).l
         jsr (CBMD_ShouldHold).l
@@ -634,6 +668,9 @@ VBla_Exit:
         endc
 		addq.l	#1,(v_vbla_count).w
 		movem.l	(sp)+,d0-a6
+        if Hybrid32X
+        move.w (sp)+,($A15104).l
+        endc
 		rte	
 ; An overlapped frame with no owned MD slot holds every visual producer and
 ; its pending flags. Input/music still run once; ownership stalls remain visible.
@@ -958,8 +995,12 @@ sub_106E:
 ; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
 
 
+Mars_HBlankVector:
 HBlank:
 		disable_ints
+        if Hybrid32X
+        move.w ($A15104).l,-(sp)
+        endc
 		tst.w	(f_hbla_pal).w	; is palette set to change?
 		beq.s	@nochg		; if not, branch
 		move.w	#0,(f_hbla_pal).w
@@ -1005,6 +1046,9 @@ HBlank:
 		bne.s	loc_119E
 
 	@nochg:
+        if Hybrid32X
+        move.w (sp)+,($A15104).l
+        endc
 		rte	
 ; ===========================================================================
 
@@ -1014,6 +1058,9 @@ loc_119E:
 		bsr.w	Demo_Time
 		jsr	(UpdateMusic).l
 		movem.l	(sp)+,d0-a6
+        if Hybrid32X
+        move.w (sp)+,($A15104).l
+        endc
 		rte	
 ; End of function HBlank
 
@@ -1358,6 +1405,9 @@ RunPLC:
 		bne.s	Rplc_Exit
 		movea.l	(v_plc_buffer).w,a0
 		lea	(NemPCD_WriteRowToVDP).l,a3
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 		lea	(v_ngfx_buffer).w,a1
 		move.w	(a0)+,d2
 		bpl.s	loc_160E
@@ -1372,6 +1422,9 @@ loc_160E:
 		move.b	(a0)+,d5
 		moveq	#$10,d6
 		moveq	#0,d0
+        if Hybrid32X
+        jsr (Mars_UnmapA0).l
+        endc
 		move.l	a0,(v_plc_buffer).w
 		move.l	a3,(v_ptrnemcode).w
 		move.l	d0,($FFFFF6E4).w
@@ -1405,7 +1458,7 @@ sub_1642:
 ; sub_165E:
 ProcessDPLC2:
 		tst.w	(f_plc_execute).w
-		beq.s	locret_16DA
+		beq.w	locret_16DA
 		move.w	#3,($FFFFF6FA).w
 		moveq	#0,d0
 		move.w	($FFFFF684).w,d0
@@ -1421,6 +1474,9 @@ loc_1676:
 		subq.w	#4,a4
 		movea.l	(v_plc_buffer).w,a0
 		movea.l	(v_ptrnemcode).w,a3
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 		move.l	($FFFFF6E4).w,d0
 		move.l	($FFFFF6E8).w,d1
 		move.l	($FFFFF6EC).w,d2
@@ -1435,6 +1491,9 @@ loc_16AA:
 		beq.s	loc_16DC
 		subq.w	#1,($FFFFF6FA).w
 		bne.s	loc_16AA
+        if Hybrid32X
+        jsr (Mars_UnmapA0).l
+        endc
 		move.l	a0,(v_plc_buffer).w
 		move.l	a3,(v_ptrnemcode).w
 		move.l	d0,($FFFFF6E4).w
@@ -1901,6 +1960,9 @@ PalLoad1:
 		movea.w	(a1)+,a3	; get target RAM address
 		adda.w	#v_pal_dry_dup-v_pal_dry,a3		; skip to "main" RAM address
 		move.w	(a1)+,d7	; get length of palette data
+        if Hybrid32X
+        jsr (Mars_MapA2).l
+        endc
 
 	@loop:
 		move.l	(a2)+,(a3)+	; move data to RAM
@@ -1919,6 +1981,9 @@ PalLoad2:
 		movea.l	(a1)+,a2	; get palette data address
 		movea.w	(a1)+,a3	; get target RAM address
 		move.w	(a1)+,d7	; get length of palette
+        if Hybrid32X
+        jsr (Mars_MapA2).l
+        endc
 
 	@loop:
 		move.l	(a2)+,(a3)+	; move data to RAM
@@ -1941,6 +2006,9 @@ PalLoad3_Water:
 		movea.w	(a1)+,a3	; get target RAM address
 		suba.w	#v_pal_dry-v_pal_water,a3		; skip to "main" RAM address
 		move.w	(a1)+,d7	; get length of palette data
+        if Hybrid32X
+        jsr (Mars_MapA2).l
+        endc
 
 	@loop:
 		move.l	(a2)+,(a3)+	; move data to RAM
@@ -1960,6 +2028,9 @@ PalLoad4_Water:
 		movea.w	(a1)+,a3	; get target RAM address
 		suba.w	#v_pal_dry-v_pal_water_dup,a3
 		move.w	(a1)+,d7	; get length of palette data
+        if Hybrid32X
+        jsr (Mars_MapA2).l
+        endc
 
 	@loop:
 		move.l	(a2)+,(a3)+	; move data to RAM
@@ -3774,9 +3845,13 @@ LevelDataLoad:
         add.w d0,d0
         lea (BBZ_BlockSizes).l,a3
         move.w (a3,d0.w),d0
-        bra.s @rawblocks
+        bra.s @mapRawBlocks
 @ttzblocks:
         move.w #(Blk16_TTZ_End-Blk16_TTZ)/4-1,d0
+@mapRawBlocks:
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 @rawblocks:
         move.l (a0)+,(a1)+
         dbf d0,@rawblocks
@@ -3813,6 +3888,9 @@ LevelDataLoad:
         movea.l (a0,d0.w),a0
         lea (v_pal_dry_dup).w,a1
         moveq #31,d0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 @bbzPalette:
         move.l (a0)+,(a1)+
         dbf d0,@bbzPalette
@@ -3873,6 +3951,9 @@ LevelDataLoad:
         movea.l (a0,d0.w),a0
         lea (v_pal_dry_dup).w,a1
         moveq #31,d0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 @sszPalette:
         move.l (a0)+,(a1)+
         dbf d0,@sszPalette
@@ -3952,12 +4033,18 @@ LevelLayoutLoad:
 		movea.l (a3)+,a0
 		lea (v_lvllayout).w,a1
 		move.w #($1000/4)-1,d0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 @layout:
 		move.l (a0)+,(a1)+
 		dbf d0,@layout
 		movea.l (a3),a0
 		lea (v_loopregions).w,a1
 		move.w #($1000/4)-1,d0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 @regions:
 		move.l (a0)+,(a1)+
 		dbf d0,@regions
@@ -5076,6 +5163,9 @@ BuildSprites:
 	@nextPriority:
 		lea	$80(a4),a4
 		dbf	d7,@priorityLoop
+        if Hybrid32X
+        jsr (CB_AppendSSZMD).l
+        endc
 		move.b	d5,(v_spritecount).w
 		cmpi.b	#$50,d5
 		beq.s	@spriteLimit
@@ -5281,6 +5371,10 @@ OPL_Index:	dc.w OPL_Main-OPL_Index
 
  ; Inspect placements, including objects not yet inside the camera's spawn range.
 OPL_FindEndObjects:
+        if Hybrid32X
+        jsr (Mars_MapA2).l
+        endc
+@scan:
         cmpi.w #$FFFF,(a2)
         beq.s @done
         move.b 4(a2),d1
@@ -5294,7 +5388,7 @@ OPL_FindEndObjects:
         bset #1,(f_levelendobjects).w
 @next:
         addq.l #6,a2
-        bra.s OPL_FindEndObjects
+        bra.s @scan
 @done:
         rts
 
@@ -5305,14 +5399,37 @@ OPL_Main:
         lsl.w #2,d0
         add.b (v_act).w,d0
         lsl.w #2,d0
+        if Hybrid32X
+        add.w d0,d0 ; two physical long pointers per legacy level
+        lea (ObjPos_Index).l,a0
+        movea.l 4(a0,d0.w),a1
+        movea.l (a0,d0.w),a0
+        if Hybrid32X
+        jsr (Mars_UnmapA0).l
+        endc
+        move.l a0,(v_opl_data).w
+        if Hybrid32X
+        jsr (Mars_UnmapA0).l
+        endc
+        move.l a0,(v_opl_data+4).w
+        move.l a1,(v_opl_data+8).w
+        move.l a1,(v_opl_data+$C).w
+        else
 		lea	(ObjPos_Index).l,a0
 		movea.l	a0,a1
 		adda.w	(a0,d0.w),a0
+        if Hybrid32X
+        jsr (Mars_UnmapA0).l
+        endc
 		move.l	a0,(v_opl_data).w
+        if Hybrid32X
+        jsr (Mars_UnmapA0).l
+        endc
 		move.l	a0,(v_opl_data+4).w
 		adda.w	2(a1,d0.w),a1
 		move.l	a1,(v_opl_data+8).w
 		move.l	a1,(v_opl_data+$C).w
+        endc
         clr.b (f_levelendobjects).w
         movea.l a0,a2
         bsr.w OPL_FindEndObjects
@@ -5336,6 +5453,9 @@ OPL_ClrList:
 loc_D93C:
 		andi.w	#$FF80,d6
 		movea.l	(v_opl_data).w,a0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 
 loc_D944:
 		cmp.w	(a0),d6
@@ -5351,8 +5471,14 @@ loc_D952:
 ; ===========================================================================
 
 loc_D956:
+        if Hybrid32X
+        jsr (Mars_UnmapA0).l
+        endc
 		move.l	a0,(v_opl_data).w
 		movea.l	(v_opl_data+4).w,a0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 		subi.w	#$80,d6
 		blo.s	loc_D976
 
@@ -5369,6 +5495,9 @@ loc_D972:
 ; ===========================================================================
 
 loc_D976:
+        if Hybrid32X
+        jsr (Mars_UnmapA0).l
+        endc
 		move.l	a0,(v_opl_data+4).w
 		move.w	#-1,(v_opl_screen).w
 
@@ -5382,6 +5511,9 @@ OPL_Next:
 		bge.s	loc_D9F6
 		move.w	d6,(v_opl_screen).w
 		movea.l	(v_opl_data+4).w,a0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 		subi.w	#$80,d6
 		blo.s	loc_D9D2
 
@@ -5410,8 +5542,14 @@ loc_D9D0:
 		addq.w	#6,a0
 
 loc_D9D2:
+        if Hybrid32X
+        jsr (Mars_UnmapA0).l
+        endc
 		move.l	a0,(v_opl_data+4).w
 		movea.l	(v_opl_data).w,a0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 		addi.w	#$300,d6
 
 loc_D9DE:
@@ -5427,6 +5565,9 @@ loc_D9EC:
 ; ===========================================================================
 
 loc_D9F0:
+        if Hybrid32X
+        jsr (Mars_UnmapA0).l
+        endc
 		move.l	a0,(v_opl_data).w
 		rts	
 ; ===========================================================================
@@ -5434,6 +5575,9 @@ loc_D9F0:
 loc_D9F6:
 		move.w	d6,(v_opl_screen).w
 		movea.l	(v_opl_data).w,a0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 		addi.w	#$280,d6
 
 loc_DA02:
@@ -5449,8 +5593,14 @@ loc_DA10:
 		beq.s	loc_DA02
 
 loc_DA16:
+        if Hybrid32X
+        jsr (Mars_UnmapA0).l
+        endc
 		move.l	a0,(v_opl_data).w
 		movea.l	(v_opl_data+4).w,a0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
 		subi.w	#$300,d6
 		blo.s	loc_DA36
 
@@ -5467,6 +5617,9 @@ loc_DA32:
 ; ===========================================================================
 
 loc_DA36:
+        if Hybrid32X
+        jsr (Mars_UnmapA0).l
+        endc
 		move.l	a0,(v_opl_data+4).w
 
 locret_DA3A:
@@ -5640,6 +5793,9 @@ loc_12C64:
 		btst	#0,(f_lockmulti).w ; are controls locked?
 		bne.s	loc_12C7E	; if yes, branch
         if Hybrid32X
+        jsr (Super_Physics).l
+        tst.b d0
+        bne.s loc_12C7E
         jsr (Knuckles_Physics).l
         tst.b d0
         bne.s loc_12C7E
@@ -6625,10 +6781,14 @@ SonicDynPLC:
 ; ---------------------------------------------------------------------------
 Art_Sonic:
         if Hybrid32X
-        incbin "32x/generated/sonic-native.bin"
+        ; Gameplay and Debug Mode use the resident32X actor bank. Retire the
+        ; unreachable native DMA duplicate so the Super bank fits the cartridge.
+        dc.l 0
         else
         incbin "artunc/Sonic.bin"
         endc
+SuperData: incbin "32x/generated/super-sonic.bin"
+
 		even
 ; ---------------------------------------------------------------------------
 ; Compressed graphics - various
@@ -6995,6 +7155,41 @@ GHZ_SecondaryBlocks: incbin "collide\GHZ secondary blocks.bin"
 ; Sprite locations index
 ; ---------------------------------------------------------------------------
 ObjPos_Index:
+        if Hybrid32X
+		dc.l ObjPos_TTZ,ObjPos_Null
+		dc.l ObjPos_TTZ,ObjPos_Null
+		dc.l ObjPos_TTZ,ObjPos_Null
+		dc.l ObjPos_TTZ,ObjPos_Null
+		dc.l ObjPos_GHZ1,ObjPos_Null
+		dc.l ObjPos_GHZ2,ObjPos_Null
+		dc.l ObjPos_GHZ3,ObjPos_Null
+		dc.l ObjPos_GHZ1,ObjPos_Null
+        dc.l ObjPos_BBZ,ObjPos_Null
+        dc.l ObjPos_BBZ2,ObjPos_Null
+        dc.l ObjPos_BBZ3,ObjPos_Null
+        dc.l ObjPos_BBZ4,ObjPos_Null
+        rept 4
+        dc.l ObjPos_BBZ,ObjPos_Null
+        endr
+        rept 4
+        dc.l ObjPos_BBZ,ObjPos_Null
+        endr
+        rept 4
+        dc.l ObjPos_BBZ,ObjPos_Null
+        endr
+		rept 4
+        dc.l ObjPos_BBZ,ObjPos_Null
+        endr
+        rept 4
+        dc.l ObjPos_BBZ,ObjPos_Null
+        endr
+        rept 4
+        dc.l ObjPos_BBZ,ObjPos_Null
+        endr
+        zonewarning ObjPos_Index,$20
+        dc.l ObjPos_BBZ5,ObjPos_Null
+
+        else
 		dc.w ObjPos_TTZ-ObjPos_Index,ObjPos_Null-ObjPos_Index
 		dc.w ObjPos_TTZ-ObjPos_Index,ObjPos_Null-ObjPos_Index
 		dc.w ObjPos_TTZ-ObjPos_Index,ObjPos_Null-ObjPos_Index
@@ -7027,6 +7222,8 @@ ObjPos_Index:
         endr
         zonewarning ObjPos_Index,$10
         dc.w ObjPos_BBZ5-ObjPos_Index,ObjPos_Null-ObjPos_Index
+
+        endc
 
         ; The backward placement scan reads the preceding record. Unlike the
         ; other lists, this first list follows the index, not an $FFFF trailer.
@@ -7087,7 +7284,41 @@ S3K_SoundROM:	incbin "sound/s3k/generated/rom.bin",0,$8C00
         endc
         dcb.b $8F200-*,$FF
         incbin "sound/s3k/generated/rom.bin",$F200,$E00
+        if Hybrid32X
+        incbin "sound/s3k/generated/rom.bin",$10000,$5200
+        ; Audited FF sound padding: strict observer $95000..$951FF stays free.
+CB_CompoundNativeROMStart:
+        include "32x/boss-cttz-compound68k.asm"
+CB_CompoundNativeROMEnd:
+        include "32x/boss-bbz-hscroll-key68k.asm"
+        if *>$95400
+        inform 3,"BBZ hscroll keys overlap diagnostic GPU bootstrap"
+        endc
+        if *>$95800
+        inform 3,"CTTZ compound helper exceeds audited sound padding"
+        endc
+        dcb.b $95800-*,$FF
+        ; Source SilentSampleEnd <= $95800 and the original hole is all FF.
+CB_RingFloorROMStart:
+        include "_inc/Chaotix Boss Ring Floor.asm"
+CB_RingFloorROMEnd:
+        include "32x/boss-ring-append68k.asm"
+        include "32x/boss-sqrt68k.asm"
+        if *>$96000
+        inform 3,"Boss native ring helpers exceed audited DAC-tail padding"
+        endc
+        dcb.b $96000-*,$FF
+        incbin "sound/s3k/generated/rom.bin",$16000,$B30
+CB_CompoundMapROMStart:
+        include "32x/generated/boss-cttz-compound-sources.asm"
+CB_CompoundMapROMEnd:
+        if *>$96C00
+        inform 3,"Compound map overlaps native credits"
+        endc
+        dcb.b $96C00-*,$FF
+        else
         incbin "sound/s3k/generated/rom.bin",$10000,$6C00
+        endc
         ; Music9A/9B/9C end before $96C00; build_sound asserts this entire
         ; reclaimed region was padding. Keep all sound addresses unchanged.
 BPN_CreditROMStart:
@@ -7168,6 +7399,10 @@ Mars_StageMaskBanks: incbin "32x/generated/stage-mask-banks.bin"
         include "_inc/BBZ Dictionary Archive.asm"
         include "_inc/BBZ Dictionary Stream.asm"
         include "_inc/World Config.asm"
+        include "_incObj/Super Sonic.asm"
+        include "_incObj/Super Stars.asm"
+        include "_incObj/Super Music.asm"
+        include "32x/generated/super-sonic.asm"
         include "_inc/World Archive High.asm"
         include "_inc/World Scenery Archive.asm"
         if Hybrid32X
@@ -7215,11 +7450,16 @@ CB_PackedMidStart:
         dcb.b $3A0000-*,$FF
 CB_NativeStart:
         include "_inc/Chaotix Boss Integration.asm"
+        include "32x/boss-bbz-hscroll68k.asm"
+        include "32x/boss-bbz-static68k.asm"
 CB_NativeEnd:
-        if *>$3B1C60
+        if *>$3B1BF8
+        inform 3,"Boss native data leaves less than eight bytes of prefetch padding"
+        endc
+        if *>$3B1C00
         inform 3,"Boss controller integration exceeds reserved code region"
         endc
-        dcb.b $3B1C60-*,$FF
+        dcb.b $3B1C00-*,$FF
 CB_PackedHighStart:
         include "_inc/CB Packed High.asm"
         if *>$3BDC10

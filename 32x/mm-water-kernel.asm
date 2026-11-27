@@ -637,6 +637,12 @@ MMWaterSourceCommon:
         mov #21,r2
         cmp/hi r2,r0
         bf MMWaterSourceDone ; rings, checkpoints and giants tint before drawing
+        mov #28,r2
+        cmp/hs r2,r0
+        bf MMWaterSourceNotWet
+        mov #29,r2
+        cmp/hi r2,r0
+        bf MMWaterSourceDone ; resident Super stars tint in the RLE decode hook
         mov #30,r2
         cmp/hs r2,r0
         bf MMWaterSourceNotWet

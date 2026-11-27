@@ -35,11 +35,21 @@ Island_StreamPackedRow:
         move.b (a3,d0.w),d1
 @source:
         lsl.w #2,d1
-        movea.l (a2,d1.w),a0
+        movea.l a2,a0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
+        movea.l (a0,d1.w),a0
         move.w d4,d0
         andi.w #$70,d0
         lsr.w #2,d0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         movea.l (a0,d0.w),a0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         move.w d5,d0
         andi.w #$70,d0
         lsr.w #2,d0
@@ -61,7 +71,7 @@ Island_StreamPackedRow:
         lsl.w #4,d7
         add.w d7,d5
         tst.w d6
-        bne.s @stripe
+        bne.w @stripe
         move.w (sp)+,d5
         move.w d4,d2
         andi.w #$F0,d2
@@ -157,11 +167,21 @@ Island_StreamPackedColumn:
  move.b (a0,d0.w),d1
 @source:
  lsl.w #2,d1
- movea.l (a2,d1.w),a0
+ movea.l a2,a0
+ if Hybrid32X
+ jsr (Mars_MapA0).l
+ endc
+ movea.l (a0,d1.w),a0
  move.w d4,d0
  andi.w #$70,d0
  lsr.w #2,d0
+ if Hybrid32X
+ jsr (Mars_MapA0).l
+ endc
  movea.l (a0,d0.w),a0
+ if Hybrid32X
+ jsr (Mars_MapA0).l
+ endc
  move.w d5,d0
  andi.w #$70,d0
  lsr.w #2,d0

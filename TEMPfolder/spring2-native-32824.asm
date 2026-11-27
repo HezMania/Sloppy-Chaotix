@@ -1,4 +1,4 @@
- org $FFFFA300
+ org $FFFFA600
  move.w #$2700,sr
 wait:
  move.w ($FFFFA3D0).w,d0

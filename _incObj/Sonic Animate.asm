@@ -18,6 +18,11 @@ Sonic_Animate:
         beq.s @sonic
         jmp (Tails_PlayerAnimate).l
 @sonic:
+        jsr (Super_IsActor).l
+        tst.b d0
+        beq.s @ordinarySonic
+        jmp (Super_Animate).l
+@ordinarySonic:
         tst.b obSpinDash(a0)
         beq.s @normal
         jmp (SpinDash_Animate).l

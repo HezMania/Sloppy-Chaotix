@@ -136,6 +136,8 @@ def main():
     build_combi()
     from build_clone_palettes import build as build_clone_palettes
     build_clone_palettes()
+    from build_super_sonic import build as build_super
+    build_super()
     print('32X renderer payload:',len(data),'bytes')
 
 

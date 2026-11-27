@@ -6,12 +6,14 @@ CB_Queue and SH2 bank kernels draw every source frame; no shipping ROM is patche
 import hashlib,json,os,struct,subprocess,sys,traceback
 from pathlib import Path
 import test_egg_barrier as t
+from test_32x_sonic import patch_rom,physical_rom_offset,wait_mapped_title
 from test_mm_32x import pixels,rgb
 from test_ring_loss import RenderState
 ROOT=t.ROOT;OUT=ROOT/'32x/generated'
 CASES={'bbz':(2,0x204),'ssz':(3,0x304),'aa':(4,0x404),'cttz':(5,0x604),'final':(6,0x800),'kai':(7,0x800)}
 def main(name):
  ring_mode=os.environ.get('BOSS_RENDER_RINGS')=='1'
+ raw_rgb=os.environ.get('BOSS_RENDER_RAW_RGB555')=='1'
  report=json.loads((OUT/f'boss-{name}-render-source.json').read_text())
  source=json.loads((ROOT/f'exports/Chaotix Bosses/{name}-sprites.json').read_text())
  if ring_mode:
@@ -22,19 +24,19 @@ def main(name):
    if flip&1:rows=[row[::-1]for row in rows]
    rings.append(dict(x=x,y=y,width=w,height=h,pixels=b''.join(rows).hex()))
   source['banks']={'2000':rings}
- candidate=bytearray(t.ROM.read_bytes());struct.pack_into('>HI',candidate,t.addr('CB_Actor'),0x4ef9,0xffffa300)
+ candidate=bytearray(t.ROM.read_bytes());patch_rom(candidate,t.addr('CB_Actor'),struct.pack('>HI',0x4ef9,0xffffa300))
  alias=__import__('re').search(r'^([0-9A-F]{8})[^\n]*\bCB_SSZPanelActor:',t.LIST.read_text(),__import__('re').M)
- if alias:struct.pack_into('>HI',candidate,int(alias[1],16),0x4ef9,0xffffa300)
+ if alias:patch_rom(candidate,t.addr('CB_SSZPanelActor'),struct.pack('>HI',0x4ef9,0xffffa300))
  # A pixel oracle must observe completed stationary poses even when a busy
  # renderer misses a deadline. Keep that failure in the separate strict
  # timing fixture; disable obsolete-frame discard only in this in-memory ROM.
  shared=Path(os.environ.get('ENGINE_TEST_SH2_LISTING',OUT/'sh2.lst')).read_text()
  discard=int(__import__('re').search(r'^([0-9A-F]+)[^\n]*\bFrameStillCurrent:',shared,__import__('re').M)[1],16)
- at=0xa0000+discard-0x06000000;candidate[at:at+6]=bytes.fromhex('e001000b0009')
+ at=physical_rom_offset(t.addr('Mars_SH2Program'),image=candidate,size=discard-0x06000000+6)+discard-0x06000000;candidate[at:at+6]=bytes.fromhex('e001000b0009')
  struct.pack_into('>H',candidate,0x18e,sum(struct.unpack('>'+str((len(candidate)-512)//2)+'H',candidate[512:]))&65535)
  t.em.test_rom=lambda:bytes(candidate)
  c=t.em.Core(ROOT/'tools/32x/picodrive_libretro.dll',region='auto');c.run(720)
- t.press(c,3);c.run(480);c.word(0xa300,0x4e75)
+ wait_mapped_title(c);t.press(c,3);c.run(480);c.word(0xa300,0x4e75)
  encounter,stage=CASES[name];stage=int(os.environ.get('BOSS_RENDER_STAGE_OVERRIDE',str(stage)),0)
  c.word(0xff8e,2);__import__('test_level_entry').request_stage(c,stage,encounter=encounter)
  settled=0
@@ -59,7 +61,7 @@ def main(name):
  c.byte(0x9cb5,1)
  obj=0xd940;a=obj+8;t.lng(c,obj,t.addr('CB_Actor'));c.word(a+4,0x8080)
  cx,cy=map(int,os.environ.get('BOSS_RENDER_POSITION','160,124').split(','));c.word(a+8,c.word(0xf700)+cx);c.word(a+12,c.word(0xf704)+cy)
- cases=checked=transparent_checked=0;palette=report['source_initial_palette']
+ cases=checked=transparent_checked=border_checked=0;palette=report['source_initial_palette']
  scales=list(map(int,os.environ.get('BOSS_RENDER_SCALES','256,384').split(',')))
  if ring_mode:
   scales=[256];palette={int(v):int(k)for k,v in json.loads((ROOT/'artunc/Objects32X/Common Palette Slots.json').read_text()).items()}
@@ -76,7 +78,7 @@ def main(name):
      c.word(a+0x3c,scale);c.word(a+0x3e,scale_y)
      if ring_mode:c.byte(0x9cb7,index*4)
      before=presentation.sample()[0]
-     observed=None;expected_tag=0xE480|report['frame_ids'][f'{b}:{index}']|(flip<<8)
+     observed=None;expected_tag=(0xDC80 if name=='ssz' and os.environ.get('BOSS_RENDER_RETAIL_SSZ_DEPTH')=='1' else 0xE480)|report['frame_ids'][f'{b}:{index}']|(flip<<8)
      if ring_mode:expected_tag=0xDC20
      for elapsed in range(int(os.environ.get('BOSS_RENDER_WAIT','240'))):
       c.run(1)
@@ -102,6 +104,17 @@ def main(name):
      xanchor=-f['x']-w if flip&1 else f['x'];yanchor=-f['y']-h if flip&2 else f['y']
      x0=cx+int(xanchor*256/scale);y0=cy+int(yanchor*256/scale_y)
      dw=(w*256+scale-1)//scale;dh=(h*256+scale_y-1)//scale_y
+     if os.environ.get('BOSS_RENDER_BORDER_PROOF')=='1':
+      # The source canvas excludes any storage padding. Verify the nearby
+      # untouched framebuffer too, so a width50/stride52 mirror cannot pass
+      # solely by drawing the50 expected pixels correctly.
+      for y in range(max(0,y0-4),min(224,y0+dh+4)):
+       for x in range(max(0,x0-4),min(320,x0+dw+4)):
+        if x0<=x<x0+dw and y0<=y<y0+dh:continue
+        if 16<=x<128 and(8<=y<56 or 192<=y<224):continue
+        line=struct.unpack_from('>H',framebuffer,display+y*2)[0]*2
+        assert framebuffer[display+line+x]==0,('Source padding/outer border written',name,b,index,scale,flip,x,y)
+        border_checked+=1
      for dy in range(dh):
       y=y0+dy
       if not 0<=y<224:continue
@@ -122,6 +135,15 @@ def main(name):
          for part in (26,29,36,37):(OUT/f'boss-{name}-alpha-failure-{part}.bin').write_bytes(frame_chunks[part])
          raise AssertionError(('Transparent sprite pixel left 32X artwork',name,b,index,scale,flip,x,y,framebuffer[display+line+x]))
         transparent_checked+=1;continue
+       if raw_rgb:
+        line=struct.unpack_from('>H',framebuffer,display+y*2)[0]*2
+        slot=framebuffer[display+line+x]
+        expected_slot=report['source_color_map'][str(color)]
+        hardware=struct.unpack_from('<H',frame_chunks[38],slot*2)[0]
+        assert slot==expected_slot and (hardware&0x7fff)==(palette[color]&0x7fff),('Raw source/palette',name,b,index,scale,flip,x,y,slot,expected_slot,hex(hardware),hex(palette[color]))
+        assert bool(hardware&0x8000)==bool(palette[color]&0x8000),('Through-bit ownership',color,slot,hex(hardware),hex(palette[color]))
+        checked+=1
+        continue
        if actual[y][x]!=rgb(palette[color]):
         c.save_frame(str(OUT/f'boss-{name}-render-failure.png'))
         cs=t.state_chunks(c)
@@ -133,10 +155,11 @@ def main(name):
        checked+=1
      cases+=1
  c.save_frame(str(OUT/f'boss-{name}-artwork.png'))
- proof=dict(passed=True,encounter=name,rom_sha256=hashlib.sha256(t.ROM.read_bytes()).hexdigest(),rendered_cases=cases,source_opaque_pixel_checks=checked,transparent_pixel_checks=transparent_checked,position=[cx,cy],pose_filter=os.environ.get('BOSS_RENDER_POSE'),ring_special=ring_mode,scales=scales,scale_y_override=os.environ.get('BOSS_RENDER_SCALE_Y'),flips=1 if ring_mode else 4,scope='Frozen pixel fixture with obsolete-frame discard disabled in memory; no gameplay or timing conclusions.')
+ proof=dict(passed=True,raw_framebuffer_RGB555=raw_rgb,encounter=name,rom_sha256=hashlib.sha256(t.ROM.read_bytes()).hexdigest(),rendered_cases=cases,source_opaque_pixel_checks=checked,transparent_pixel_checks=transparent_checked,outer_border_checks=border_checked,position=[cx,cy],pose_filter=os.environ.get('BOSS_RENDER_POSE'),ring_special=ring_mode,scales=scales,scale_y_override=os.environ.get('BOSS_RENDER_SCALE_Y'),flips=1 if ring_mode else 4,scope='Frozen pixel fixture with obsolete-frame discard disabled in memory; no gameplay or timing conclusions.')
  suffix='' if (cx,cy)==(160,124) and not os.environ.get('BOSS_RENDER_POSE') else f'-clip-{cx}-{cy}-'+os.environ.get('BOSS_RENDER_POSE','all').replace(':','-')
  if scales!=[256,384] or os.environ.get('BOSS_RENDER_SCALE_Y'):suffix+='-scale-'+','.join(map(str,scales))+'-y'+os.environ.get('BOSS_RENDER_SCALE_Y','same')
  if ring_mode:suffix+='-rings'
+ if raw_rgb:suffix+='-raw-rgb555'
  (OUT/f'test-boss-{name}-rendering{suffix}.json').write_text(json.dumps(proof,indent=2)+'\n');print(json.dumps(proof),flush=True)
 if __name__=='__main__':
  try:main(sys.argv[1]);sys.stdout.flush();os._exit(0)

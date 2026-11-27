@@ -1,6 +1,6 @@
 ; Fixed six-byte slots used by the 32X 68000 BIOS vectors.
         dc.w $4EF9
-        dc.l Mars_HotStart+$880000
+        dc.l Mars_HotStart
         dc.w $4EF9
         dc.l BusError
         dc.w $4EF9
@@ -54,11 +54,11 @@
         dc.w $4EF9
         dc.l ErrorTrap
         dc.w $4EF9
-        dc.l HBlank
+        dc.l Mars_HBlankVector
         dc.w $4EF9
         dc.l ErrorTrap
         dc.w $4EF9
-        dc.l VBlank
+        dc.l Mars_VBlankVector
         dc.w $4EF9
         dc.l ErrorTrap
         dc.w $4EF9

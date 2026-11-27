@@ -93,7 +93,11 @@ BBZ_StreamTileColumnNative:
         cmpi.b #id_SSZ,(v_zone).w
         blo.s @contiguous
         lsl.w #2,d1
-        movea.l (a2,d1.w),a0
+        movea.l a2,a0
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
+        movea.l (a0,d1.w),a0
         bra.s @chunkRowsReady
 @contiguous:
         lsl.l #8,d1

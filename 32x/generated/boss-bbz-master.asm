@@ -61,11 +61,17 @@ EggMasterRecord:
         mov.l @(4,r6),r0
         tst r0,r0
         bt EggMasterNextPriority
-        mov.l #$20000000,r1
-        or r1,r0
-        mov.l @(4,r0),r1
-        mov.l r1,@(4,r6)
-        mov.l @r0,r1
+        add #-1,r0
+        shll2 r0
+        mov.l #EggBucketNodesAddress,r1
+        add r1,r0
+        mov.w @r0+,r1
+        extu.w r1,r1
+        mov.w @r0,r0
+        extu.w r0,r0
+        mov.l r0,@(4,r6)
+        mov.l #EggObjectFrameAddress,r0
+        add r0,r1
         mov.w @(4,r1),r0
         mov r0,r2
         mov.w #$C400,r3
@@ -75,11 +81,29 @@ EggMasterRecord:
         mov r0,r2
         extu.b r2,r2
         mov #32,r3
-        cmp/eq r3,r2
-        bt EggMasterNextRecord
-        mov #127,r3
-        cmp/hi r3,r2
-        bt EggMasterNextRecord
+        cmp/hs r3,r2
+        bt EggMasterPolygon
+        if EggSerializeVDP=0
+        ; A scaled cockpit spans both CPU halves. Rendezvous at its exact
+        ; ordered record, rather than painting it over every top-half panel.
+        mov.l #EggObjectFrameAddress,r2
+        sub r2,r1
+        mov.l #$10000,r2
+        add r1,r2
+        mov.l #$24000200,r3
+        mov.l @r3,r0 ; drain preceding top-half framebuffer writes
+        mov.l #EggBucketsReadyAddress,r3
+        mov.l r2,@r3
+        mov.l #$10000,r0
+        add r0,r2
+EggMasterWaitCockpit:
+        mov.l @r3,r0
+        cmp/eq r2,r0
+        bf EggMasterWaitCockpit
+        endc
+        bra EggMasterNextRecord
+        nop
+EggMasterPolygon:
         mov.w @r1,r2
         mov.l #EggPackedFrameAddress,r3
         mov.w @(12,r3),r0

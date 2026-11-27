@@ -9,6 +9,7 @@ from test_level_entry import enter_stage
 ROOT=Path(__file__).resolve().parents[1];address=lru_cache(None)(lookup)
 def main(choice,time,leader=0,kind="pair",entryx=1440):
  rom=Path(os.environ['ENGINE_TEST_ROM']);em.test_rom=lambda:rom.read_bytes();c=em.Core(ROOT/'tools/32x/picodrive_libretro.dll');c.run(720)
+ __import__('test_32x_sonic').wait_mapped_title(c)
  c.buttons.add(3);c.run(2);c.buttons.clear();c.run(480)
  c.word(0xffe8,time);c.word(0xfe02,1);c.run(480)
 
@@ -20,8 +21,13 @@ def main(choice,time,leader=0,kind="pair",entryx=1440):
   c.word(0xff84,5 if 2 in(initial_leader,initial_follower)else 3 if initial_leader==1 else 1)
   enter_stage(c,0x800)
   if kind=="swap":
+   # A only swaps when both actors are on screen. Stage both before the
+   # actual input; the old fixture left the leader at the distant spawn.
+   c.word(0xf700,1552);seed_grounded_spawn(c,1712,169)
    c.word(0xf500,6);c.word(0xd4b0,1744);c.word(0xd4b4,169);c.word(0xd4d4,0)
+   c.run(8);previous_channel=c.byte(0xd02c)
    c.buttons.add(1);c.run(2);c.buttons.clear();c.run(2)
+   assert c.byte(0xd02c)!=previous_channel,'On-screen A input did not swap leaders'
  c.word(0xf700,1552);seed_grounded_spawn(c,1712,169);c.run(40)
  ptr=lambda a:c.word(a)<<16|c.word(a+2)
  root=next(a for a in range(0xd940,0xf500,74)if ptr(a)==address('World_Obj274')and c.byte(a+0x2c)==0x48)
@@ -122,12 +128,14 @@ def main(choice,time,leader=0,kind="pair",entryx=1440):
  assert len(cord_frames)>=4,('Cord did not extend through source phases',cord_frames)
  assert c.word(0xa3f0)>100 and c.byte(0xfff7)==0,(c.word(0xa3f0),c.byte(0xfff7))
  c.run(100);c.save_frame(str(ROOT/f'TEMPfolder/combi-live-{leader}-{choice}-{entryx}-delivered.png'));assert ptr(0xd4a0)==address('TailsFollower')and c.byte(0xd4a5)==2
+ from combi_sprite_liveness import check as check_liveness
+ sprite_liveness=[check_liveness(c)]
  assert tempo()==[0x35,0x26,0x46,0x25][time//2]
  expected=(1,0)if (leader==1 or (choice==2 and leader!=2))else(0,1)
  assert(c.byte(0xd02c),c.byte(0xd4cc))==expected
  c.word(0xf500,6);c.word(0xd4b0,1744);c.word(0xd4b4,169);c.word(0xd4d4,0);tap(1);assert c.byte(0xd02c)==expected[1]
  enter_stage(c,0x100);assert c.byte(0xfff6)==choice and ptr(0xd4a0)==address('TailsFollower')
- result=dict(passed=True,empty_entry_frames_checked=len(entry_empty),prize_screen_centers=prize_centers,minimum_visible_claw_gold_pixels=min(gold),seamless_no_restart=True,hub_objects_score_rings_preserved=True,fixed_camera_x=1552,entry_camera_x=entryx,leader=leader,choice=choice,kind=kind,time=time,decks=orders,unique_partners_every_deck=True,automatic_source_speed_4=True,automatic_bounce=True,timed_grid_stop=target,delivery_states=sorted(states),real_partner_delivered=True,cancellation_preserves_existing_pair=True,original_cord_phases=sorted(cord_frames),leader_swap=True,stage_transition=True,catcher_cue=True,cancel_and_delivery_restore_hub_music=True,rom_sha256=hashlib.sha256(rom.read_bytes()).hexdigest(),performance_not_selected=True)
+ result=dict(sprite_liveness=sprite_liveness,passed=True,empty_entry_frames_checked=len(entry_empty),prize_screen_centers=prize_centers,minimum_visible_claw_gold_pixels=min(gold),seamless_no_restart=True,hub_objects_score_rings_preserved=True,fixed_camera_x=1552,entry_camera_x=entryx,leader=leader,choice=choice,kind=kind,time=time,decks=orders,unique_partners_every_deck=True,automatic_source_speed_4=True,automatic_bounce=True,timed_grid_stop=target,delivery_states=sorted(states),real_partner_delivered=True,cancellation_preserves_existing_pair=True,original_cord_phases=sorted(cord_frames),leader_swap=True,stage_transition=True,catcher_cue=True,cancel_and_delivery_restore_hub_music=True,rom_sha256=hashlib.sha256(rom.read_bytes()).hexdigest(),performance_not_selected=True)
  (ROOT/f'32x/generated/test-combi-live-{leader}-{choice}-{kind}-{time}-{entryx}.json').write_text(json.dumps(result,indent=2)+'\n');print('PASS',result,flush=True)
 if __name__=='__main__':
  try:main(int(sys.argv[1]),int(sys.argv[2]),int(sys.argv[3]),sys.argv[4],int(sys.argv[5]));os._exit(0)

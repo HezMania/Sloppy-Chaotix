@@ -120,6 +120,11 @@ def build():
    block=data[start:start+8192];src=alloc(block)
    records.append((dest+start,src,len(block)//4))
    if name!='KnucklesOverflow':restore.append((dest+start,0x02000000+0xA0000+dest-0x6000000+start,len(block)//4))
+ # Ordinary actor banks release Super's temporary common-object ownership.
+ # Source words are the immutable original table, not live actor-gap pointers.
+ for dest,count in ((label('ObjectModels')+28*4,2),(label('ObjectModels')+79*4,1),(label('ObjectPrimitives')+json.loads((OUT/'object-frame-report.json').read_text())['super_star_primitives'][0]*8,6)):
+  row=(dest,0x02000000+0xA0000+dest-0x6000000,count)
+  records.append(row);restore.append(row)
  def table(rows):return b''.join(struct.pack('>III',*row)for row in rows)+bytes(4)
  load=alloc(table(records));normal=alloc(table(restore))
  clone_lists={}

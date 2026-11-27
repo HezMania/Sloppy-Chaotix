@@ -913,6 +913,9 @@ MM_LoadPersistentHulls:
  bne.w @done
  movem.l d0-d7/a0-a6,-(sp)
  jsr (MM_GetObjectList).l
+ if Hybrid32X
+ jsr (Mars_MapA0).l
+ endc
  lea (v_objstate).w,a2
  moveq #1,d2
 @scan:

@@ -63,6 +63,10 @@ def build_fast(source):
 {prefix}_ZeroChunk:
         moveq #0,d1
 {prefix}_Offset:
+        cmpi.b #1,(v_egg_encounter).w
+        bne.s {prefix}_NormalChunk
+        bsr.w MM_EggCollisionChunk
+{prefix}_NormalChunk:
         lsl.w #7,d1
         move.w d2,d0
         andi.w #$70,d0

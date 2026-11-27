@@ -3,14 +3,17 @@ import hashlib,json,os,sys,traceback
 from pathlib import Path
 import test_sound as em
 from test_32x_sonic import address
+from test_level_entry import request_stage
 ROOT=Path(__file__).resolve().parents[1]
 def main(mode):
+ encounter=int(os.environ.get('BOSS_DEATH_ENCOUNTER','4'))
+ assert encounter in (2,4)
  raw=Path(os.environ['ENGINE_TEST_ROM']).read_bytes();em.test_rom=lambda:raw
  c=em.Core(ROOT/'tools/32x/picodrive_libretro.dll',region='auto')
  c.run(720);c.buttons.add(3);c.run(2);c.buttons.clear();c.run(480)
  c.word(0xff84,mode);c.byte(0xff97,0);c.byte(0xffe3,0);c.word(0xfff6,0)
  for a in (0xff86,0xff8e,0xff90,0xff98,0xffd6,0xffe8):c.word(a,2)
- c.byte(0xffcd,0);c.word(0xff00,0);c.byte(0xff8d,4);c.word(0xfe10,0x404);c.word(0xfe02,1)
+ c.byte(0xffcd,0);c.word(0xff00,0);request_stage(c,{2:0x204,4:0x404}[encounter],encounter=encounter)
  live=0
  for _ in range(1800):
   c.word(0xd034,127);c.word(0xd4d4,123);c.run(1)
@@ -37,14 +40,15 @@ def main(mode):
   if not mode&1 and death and c.byte(0xd005)==2 and c.byte(0xf600)==12:break
  assert death and contact>0,('No actual contact death',mode,contact,c.byte(0xd005))
  for _ in range(120):c.word(0xd034,127);c.run(1)
- report=dict(rom_sha256=hashlib.sha256(raw).hexdigest(),mode=mode,contact_frames=contact,death_observed=death,
+ report=dict(rom_sha256=hashlib.sha256(raw).hexdigest(),mode=mode,encounter=encounter,contact_frames=contact,death_observed=death,
   partner_promoted=promoted,one_live_boss=len(roots())==1,boss_encounter=c.byte(0xff8d),
   primary_routine=c.byte(0xd005),old_and_new_graphics=[gfx,c.word(0xd00a)],
   follower_present=bool(ptr(0xd4a0)),native_controls=[c.byte(0xd033),c.byte(0xd4d3)],
   scope='Guided unprotected contact with actual boss; boss health and phases untouched; no timing conclusion.')
- (ROOT/f'32x/generated/test-boss-death-recovery-{mode}.json').write_text(json.dumps(report,indent=2)+'\n')
+ suffix='' if encounter==4 else f'-encounter-{encounter}'
+ (ROOT/f'32x/generated/test-boss-death-recovery-{mode}{suffix}.json').write_text(json.dumps(report,indent=2)+'\n')
  print(json.dumps(report),flush=True)
- assert report['one_live_boss'] and report['boss_encounter']==4 and report['primary_routine']==2,report
+ assert report['one_live_boss'] and report['boss_encounter']==encounter and report['primary_routine']==2,report
  if mode&1:assert promoted and not report['follower_present'] and report['native_controls']==[0,0],report
 if __name__=='__main__':
  try:main(int(sys.argv[1]));sys.stdout.flush();os._exit(0)

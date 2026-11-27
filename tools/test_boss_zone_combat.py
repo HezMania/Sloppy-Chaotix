@@ -7,8 +7,10 @@ import hashlib,json,os,struct,sys,traceback
 from pathlib import Path
 import test_sound as em
 from boss_combat_timing import selected as timing_selected
-from test_32x_sonic import address
+from test_32x_sonic import address,patch_rom,wait_mapped_title
 from test_level_entry import request_stage
+from boss_combat_entry import enter as combat_enter,finish as combat_finish
+from boss_gameplay_capture import Capture
 ROOT=Path(__file__).resolve().parents[1]
 CONFIG={3:(0x304,6,6),4:(0x404,2,0x14),5:(0x604,0x1E,0x12)}
 
@@ -17,16 +19,17 @@ def main(encounter):
     raw=Path(os.environ['ENGINE_TEST_ROM']).read_bytes();image=bytearray(raw)
     diagnostic=os.environ.get('BOSS_DIAGNOSTIC_NO_QUEUE')=='1'
     if diagnostic:
-        at=address('CB_Queue');image[at:at+2]=bytes.fromhex('4E75')
+        at=address('CB_Queue');patch_rom(image,at,bytes.fromhex('4E75'))
         struct.pack_into('>H',image,0x18E,sum(struct.unpack('>'+str((len(image)-512)//2)+'H',image[512:]))&65535)
     em.test_rom=lambda:bytes(image);c=em.Core(ROOT/'tools/32x/picodrive_libretro.dll',region='auto')
-    c.run(720);c.buttons.add(3);c.run(2);c.buttons.clear();c.run(480)
+    c.run(720);wait_mapped_title(c);c.buttons.add(3);c.run(2);c.buttons.clear();c.run(480)
     c.word(0xff84,0 if int(os.environ.get("BOSS_TEST_MODE","1"))>=6 else int(os.environ.get("BOSS_TEST_MODE","1")));c.byte(0xff97,int(os.environ.get("BOSS_TEST_MODE","1")) if int(os.environ.get("BOSS_TEST_MODE","1"))>=6 else 0);c.byte(0xffe3,0);c.word(0xfff6,0);c.byte(0xffcd,0);c.word(0xff00,0)
     # Match the boss level-select entry, including source time_of_day alias.
     for a in (0xff86,0xff8e,0xff90,0xff98,0xffd6,0xffe8):c.word(a,2)
-    request_stage(c,stage,encounter=encounter)
+    owned_entry=combat_enter(c,stage,encounter)
+    pictures=Capture(c,encounter,int(os.environ.get('BOSS_TEST_MODE','1')));pictures.take('entry')
     callback=address('CB_Actor');work=address('CB_Work')&65535;roll=address('id_Roll')
-    hits=[];previous=8;targets_seen=0;finished=False;states=set();fight_identity=None;fight_party_mode=None
+    hits=[];previous=8;targets_seen=0;finished=False;states=set();fight_identity=None;fight_party_mode=None;compact_peak=0
     def ptr(a):return c.word(a)<<16|c.word(a+2)
     timing=timing_selected(c,encounter)
     for frame in range(int(os.environ.get("BOSS_TEST_FRAMES","12000"))):
@@ -37,6 +40,9 @@ def main(encounter):
             health=c.word(work+health_offset)
             if health<previous:
                 hits.append(dict(frame=frame,health=health));previous=health
+                pictures.take('hit-'+str(health),health=health)
+            new_states={c.byte(b+0x25)for b in targets}-states
+            for phase in sorted(new_states):pictures.take('phase-'+str(phase),phase=phase,health=health)
             targets_seen+=1;states.update(c.byte(b+0x25)for b in targets)
             b=targets[0]
             c.word(0xd010,c.word(b+8));c.word(0xd014,c.word(b+12)-16)
@@ -46,10 +52,15 @@ def main(encounter):
             c.word(0xd018,0);c.word(0xd01A,0x200)
         if timing:timing.prepare_burst(bool(hits))
         c.run(1)
+        if owned_entry:assert not c.word(0x7bac),('Owned combat fault',frame,c.word(0x7bac))
+        count=c.word(0xf590)
+        compact_peak=max(compact_peak,sum(c.word(0xc804+i*6)&0xfc07==0xc003 and c.word(0xc80a+i*6)&0xc4ff==0xc4ff for i in range(max(0,min(128,count)-1))))
         if timing:timing.sample(c.byte(targets[0]+0x25)if targets else "ending")
         if hits and c.byte(0xff8d)==0:
             finished=True;break
-    report=dict(mode=int(os.environ.get("BOSS_TEST_MODE","1")),selected_placeholder_identity=c.byte(0xff97),rom_sha256=hashlib.sha256(raw).hexdigest(),encounter=encounter,
+    owned_exit=combat_finish(c,owned_entry,encounter) if finished else None
+    pictures.take('exit',defeat=finished)
+    report=dict(peak_compact_compound_nodes=compact_peak,owned_entry=owned_entry,owned_exit=owned_exit,mode=int(os.environ.get("BOSS_TEST_MODE","1")),selected_placeholder_identity=c.byte(0xff97),rom_sha256=hashlib.sha256(raw).hexdigest(),encounter=encounter,
         diagnostic_boss_drawing_disabled=diagnostic,guided_player_positions=True,
         health_and_phases_not_modified=True,player_flash_timers_held_for_collision_isolation=True,hits=hits,fight_placeholder_identity=fight_identity,fight_party_mode=fight_party_mode,frames=frame+1,
         target_frames=targets_seen,target_states=sorted(states),defeat_transition_requested=finished,
@@ -66,6 +77,7 @@ def main(encounter):
         (ROOT/f'32x/generated/test-zone-busy-timing-{encounter}.json').write_text(json.dumps(report,indent=2)+'\n')
         assert report['busy_timing']['passed'],report['busy_timing']
     print(json.dumps(report),flush=True)
+    if os.environ.get('BOSS_COMPACT_COMBAT')=='1':assert compact_peak>0,report
     expected=int(os.environ.get('BOSS_TEST_MODE','1'));assert fight_identity==(expected if expected>=6 else 0) and fight_party_mode==(0 if expected>=6 else expected),report
     assert finished and previous==0 and len(hits)==8,report
 

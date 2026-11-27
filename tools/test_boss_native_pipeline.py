@@ -8,7 +8,7 @@ from pathlib import Path
 import test_sound as em
 from test_level_entry import request_stage
 ROOT=Path(__file__).resolve().parents[1]
-STAGES={3:0x304,5:0x604,7:0x800}
+STAGES={1:0x504,2:0x204,3:0x304,4:0x404,5:0x604,6:0x800,7:0x800}
 
 def main(encounter=3,frames=240):
  image=Path(os.environ['ENGINE_TEST_ROM']).read_bytes()

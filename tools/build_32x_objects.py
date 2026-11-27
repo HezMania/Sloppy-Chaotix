@@ -183,6 +183,10 @@ def build_objects(root, out, extra_slots=(), shared_palette=None):
     from build_32x_bbz import build_bbz
     overrides,bank_tables,bbz_report=build_bbz(out,primitives,models,{slot:rgb for rgb,slot in colors.items()})
     overrides.update(common_overrides)
+    # Super star descriptors are patched only while the resident Super bank owns
+    # its actor allocation. Art and multipart headers live in that bank.
+    super_star_primitives=list(range(len(primitives),len(primitives)+3))
+    primitives.extend([(0,n,n) for n in (8,16,24)])
     count=max(models)+1
     (out/'object-ids.asm').write_text(f'ShieldRunRowsValid: equ {int(runs_valid)}\n'+'Object_GiantRingBase: equ 18\nObject_SignpostBase: equ 22\nObject_SignpostPortrait: equ 26\nObject_CheckpointBase: equ 13\nObject_CheckpointYellow: equ 17\nObject_BBZBase: equ 83\nObject_ShieldBase: equ 136\nObject_ExplosionBase: equ 142\nObject_TallDoor: equ 178\nObject_ModelCount: equ '+str(count)+'\n')
     text=f'ShieldRLEStart: equ ObjectPixels+{shield_start}\nShieldRLEEnd: equ ObjectPixels+{shield_end}\nCommonRLEStart: equ ObjectPixels+{packed_start}\nCommonRLEEnd: equ ObjectPixels+{packed_end}\nObjectPrimitives:\n'
@@ -208,6 +212,6 @@ def build_objects(root, out, extra_slots=(), shared_palette=None):
     (out/'object-frames.asm').write_text(text+'        cnop 0,4\n'+bank_tables+'        cnop 0,4\n')
     (out/'object-pixels.bin').write_bytes(data)
     (out/'object-frame-report.json').write_text(json.dumps(dict(colors=len(colors),palette_slots=sorted(colors.values()),pixel_bytes=len(data),
-        primitives=primitives,models=models,common_rle_range=[packed_start,packed_end],checkpoint_primitives=checkpoint,empty_model_aliases=empty_models,model_header_bytes_saved=(len(empty_models)-1)*12,icon_positions=icon_positions,recoverable_ring_models=recoverable,dust_models=dust_models,signpost=sign_report,giant_ring_palette={str(i):by_index[n]for i,n in giant_colors.items()if i},bbz=bbz_report),indent=2)+'\n')
+        primitives=primitives,super_star_primitives=super_star_primitives,models=models,common_rle_range=[packed_start,packed_end],checkpoint_primitives=checkpoint,empty_model_aliases=empty_models,model_header_bytes_saved=(len(empty_models)-1)*12,icon_positions=icon_positions,recoverable_ring_models=recoverable,dust_models=dust_models,signpost=sign_report,giant_ring_palette={str(i):by_index[n]for i,n in giant_colors.items()if i},bbz=bbz_report),indent=2)+'\n')
     print(f'32X common objects: {len(data)} pixel bytes, {len(colors)} colors')
     return {**{slot:color for color,slot in colors.items()},**sign_palette}

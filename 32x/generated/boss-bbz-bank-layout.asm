@@ -1,2 +1,2 @@
-BossBBZPackedBytes: equ 21468
-BossBBZTailCacheBytes: equ 43108
+BossBBZPackedBytes: equ 21472
+BossBBZTailCacheBytes: equ 43104

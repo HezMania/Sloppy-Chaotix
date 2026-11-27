@@ -1,9 +1,9 @@
-KnucklesBankList: equ $0B6F18
-SonicBankList: equ $0B6FB8
-SignpostMightyBankList: equ $0B724C
-SignpostVectorBankList: equ $0B72F8
-SignpostCharmyBankList: equ $0B73A4
-SignpostEspioBankList: equ $0D9F14
+KnucklesBankList: equ $0B6F64
+SonicBankList: equ $0B7028
+SignpostMightyBankList: equ $0B72E0
+SignpostVectorBankList: equ $0B73B0
+SignpostCharmyBankList: equ $0D9A8C
+SignpostEspioBankList: equ $0DA084
 KnuxFrame_CB: equ 4
 KnuxFrame_CA: equ 8
 KnuxFrame_A0: equ 12

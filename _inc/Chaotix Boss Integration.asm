@@ -47,7 +47,7 @@ CB_EndgameInit:
 @selector:
  jmp (CB_SelectorInit).l
 
-        include "_inc/Chaotix Boss Ring Floor.asm"
+        ; Ring floor solver resides in audited DAC-tail padding at $95800.
 
         include "_inc/Chaotix Boss MD Capture.asm"
 
@@ -61,5 +61,6 @@ CB_EndgameInit:
  include "32x/boss-collision-bound68k.asm"
 
  include "32x/boss-ssz-panel-actor68k.asm"
+ include "32x/boss-ssz-md68k.asm"
 
 ; Credits occupy audited sound-bank padding at $96C00, outside resident boss code.

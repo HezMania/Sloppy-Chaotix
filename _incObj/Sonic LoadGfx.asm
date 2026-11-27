@@ -6,6 +6,9 @@
 
 
 Sonic_LoadGfx:
+        if Hybrid32X
+        rts ; All player poses, including Super Sonic, are resident on32X.
+        endc
         jsr (Combi_TestTails).l
         beq.s @sonic
         jmp (Tails_LoadGfx).l
@@ -51,6 +54,9 @@ Sonic_LoadGfx:
 		lsl.w	#5,d2
 		lea	(Art_Sonic).l,a1
 		adda.l	d2,a1
+        if Hybrid32X
+        jsr (Mars_MapA1).l
+        endc
 
 	@loadtile:
 		movem.l	(a1)+,d2-d6/a4-a6
@@ -91,6 +97,9 @@ SpinDash_LoadGfx:
 		lsl.w	#5,d2
 		lea	(Art_SonicSpin).l,a1
 		adda.l	d2,a1
+        if Hybrid32X
+        jsr (Mars_MapA1).l
+        endc
 
 	@loadtile:
 		movem.l	(a1)+,d2-d6/a4-a6

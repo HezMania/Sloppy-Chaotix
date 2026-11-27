@@ -8,6 +8,24 @@ BBZ_LoadSharedTerrain:
         lsl.w #2,d0
         lea (BBZ_TileDestinationSets).l,a1
         movea.l (a1,d0.w),a2
+        if Hybrid32X
+        ; Art entry precedes LevelDataLoad/Level_ClrRam. The chunk buffer is
+        ; transition scratch here, so keep the tile destinations independent
+        ; of the source-art bank selected by each filtered Nemesis stream.
+        move.w d0,d1
+        lsr.w #1,d1
+        lea (BBZ_TileDestinationSizes).l,a3
+        move.w (a3,d1.w),d1
+        lsr.w #1,d1
+        subq.w #1,d1
+        movea.l a2,a0
+        jsr (Mars_MapA0).l
+        lea (v_128x128).l,a1
+@stageDestinations:
+        move.w (a0)+,(a1)+
+        dbf d1,@stageDestinations
+        lea (v_128x128).l,a2
+        endc
         lsl.w #2,d0
         lea (BBZ_SharedArtSets).l,a6
         adda.w d0,a6
@@ -22,6 +40,9 @@ BBZ_LoadSharedTerrain:
         rts
 
 BBZ_DecodeSharedTiles:
+        if Hybrid32X
+        jsr (Mars_MapA0).l
+        endc
         lea (v_ngfx_buffer).w,a1
         lea (BBZ_SharedNemRow).l,a3
         suba.l a4,a4

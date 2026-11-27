@@ -15,7 +15,7 @@ fTone_07 = $2E
 fTone_08 = $2F
 fTone_09 = $30
 	include "sound/s3k/samples.asm"
-	!org $80000
+	!org $60000
 Music81:
 	include "sound/s3k/music/Mus81 - GHZ.asm"
 	shared Music81
@@ -95,10 +95,10 @@ Music99:
         shared Music99
 MusicWorld99End:
         shared MusicWorld99End
-	if * > $88000
+	if * > $68000
 	fatal "Music bank overflow"
 	endif
-	org $88000
+	org $68000
 SndBank:
 	shared SndBank
 SoundA0:
@@ -254,10 +254,10 @@ SoundD1:
 SoundD2:
 	include "sound/s3k/sfx/SndD2 - Spindash Release.asm"
 	shared SoundD2
-        if * > $88C00
+        if * > $68C00
         fatal "SFX overlaps reserved transition art"
         endif
-        org $8F200
+        org $6F200
 Music97:
         include "sound/s3k/music/Mus97 - World.asm"
         shared Music97
@@ -268,524 +268,524 @@ Music98:
         shared Music98
 MusicWorld98End:
         shared MusicWorld98End
-        if * > $90000
+        if * > $70000
         fatal "Moonrise overlaps DAC bank"
         endif
-        org $90000
+        org $70000
 DAC_Offsets:
 	shared DAC_Offsets
-	dc.w little_endian(DACEntry1-$90000+$8000)
-	dc.w little_endian(DACEntry2-$90000+$8000)
-	dc.w little_endian(DACEntry3-$90000+$8000)
-	dc.w little_endian(DACEntry4-$90000+$8000)
-	dc.w little_endian(DACEntry5-$90000+$8000)
-	dc.w little_endian(DACEntry6-$90000+$8000)
-	dc.w little_endian(DACEntry7-$90000+$8000)
-	dc.w little_endian(DACEntry8-$90000+$8000)
-	dc.w little_endian(DACEntry9-$90000+$8000)
-	dc.w little_endian(DACEntry10-$90000+$8000)
-	dc.w little_endian(DACEntry11-$90000+$8000)
-	dc.w little_endian(DACEntry12-$90000+$8000)
-	dc.w little_endian(DACEntry13-$90000+$8000)
-	dc.w little_endian(DACEntry14-$90000+$8000)
-	dc.w little_endian(DACEntry15-$90000+$8000)
-	dc.w little_endian(DACEntry16-$90000+$8000)
-	dc.w little_endian(DACEntry17-$90000+$8000)
-	dc.w little_endian(DACEntry18-$90000+$8000)
-	dc.w little_endian(DACEntry19-$90000+$8000)
-	dc.w little_endian(DACEntry20-$90000+$8000)
-	dc.w little_endian(DACEntry21-$90000+$8000)
-	dc.w little_endian(DACEntry22-$90000+$8000)
-	dc.w little_endian(DACEntry23-$90000+$8000)
-	dc.w little_endian(DACEntry24-$90000+$8000)
-	dc.w little_endian(DACEntry25-$90000+$8000)
-	dc.w little_endian(DACEntry26-$90000+$8000)
-	dc.w little_endian(DACEntry27-$90000+$8000)
-	dc.w little_endian(DACEntry28-$90000+$8000)
-	dc.w little_endian(DACEntry29-$90000+$8000)
-	dc.w little_endian(DACEntry30-$90000+$8000)
-	dc.w little_endian(DACEntry31-$90000+$8000)
-	dc.w little_endian(DACEntry32-$90000+$8000)
-	dc.w little_endian(DACEntry33-$90000+$8000)
-	dc.w little_endian(DACEntry34-$90000+$8000)
-	dc.w little_endian(DACEntry35-$90000+$8000)
-	dc.w little_endian(DACEntry36-$90000+$8000)
-	dc.w little_endian(DACEntry37-$90000+$8000)
-	dc.w little_endian(DACEntry38-$90000+$8000)
-	dc.w little_endian(DACEntry39-$90000+$8000)
-	dc.w little_endian(DACEntry40-$90000+$8000)
-	dc.w little_endian(DACEntry41-$90000+$8000)
-	dc.w little_endian(DACEntry42-$90000+$8000)
-	dc.w little_endian(DACEntry43-$90000+$8000)
-	dc.w little_endian(DACEntry44-$90000+$8000)
-	dc.w little_endian(DACEntry45-$90000+$8000)
-	dc.w little_endian(DACEntry46-$90000+$8000)
-	dc.w little_endian(DACEntry47-$90000+$8000)
-	dc.w little_endian(DACEntry48-$90000+$8000)
-	dc.w little_endian(DACEntry49-$90000+$8000)
-	dc.w little_endian(DACEntry50-$90000+$8000)
-	dc.w little_endian(DACEntry51-$90000+$8000)
-	dc.w little_endian(DACEntry52-$90000+$8000)
-	dc.w little_endian(DACEntry53-$90000+$8000)
-	dc.w little_endian(DACEntry54-$90000+$8000)
-	dc.w little_endian(DACEntry55-$90000+$8000)
-	dc.w little_endian(DACEntry56-$90000+$8000)
-	dc.w little_endian(DACEntry57-$90000+$8000)
-	dc.w little_endian(DACEntry58-$90000+$8000)
-	dc.w little_endian(DACEntry59-$90000+$8000)
-	dc.w little_endian(DACEntry60-$90000+$8000)
-	dc.w little_endian(DACEntry61-$90000+$8000)
-	dc.w little_endian(DACEntry62-$90000+$8000)
-	dc.w little_endian(DACEntry63-$90000+$8000)
-	dc.w little_endian(DACEntry64-$90000+$8000)
-	dc.w little_endian(DACEntry65-$90000+$8000)
-	dc.w little_endian(DACEntry66-$90000+$8000)
-	dc.w little_endian(DACEntry67-$90000+$8000)
-	dc.w little_endian(DACEntry68-$90000+$8000)
-	dc.w little_endian(DACEntry69-$90000+$8000)
-	dc.w little_endian(DACEntry70-$90000+$8000)
-	dc.w little_endian(DACEntry71-$90000+$8000)
-	dc.w little_endian(DACEntry72-$90000+$8000)
-	dc.w little_endian(DACEntry73-$90000+$8000)
-	dc.w little_endian(DACEntry74-$90000+$8000)
-	dc.w little_endian(DACEntry75-$90000+$8000)
-	dc.w little_endian(DACEntry76-$90000+$8000)
-	dc.w little_endian(DACEntry77-$90000+$8000)
-	dc.w little_endian(DACEntry78-$90000+$8000)
-	dc.w little_endian(DACEntry79-$90000+$8000)
-	dc.w little_endian(DACEntry80-$90000+$8000)
-	dc.w little_endian(DACEntry81-$90000+$8000)
-	dc.w little_endian(DACEntry82-$90000+$8000)
-	dc.w little_endian(DACEntry83-$90000+$8000)
-	dc.w little_endian(DACEntry84-$90000+$8000)
-	dc.w little_endian(DACEntry85-$90000+$8000)
-	dc.w little_endian(DACEntry86-$90000+$8000)
-	dc.w little_endian(DACEntry87-$90000+$8000)
-	dc.w little_endian(DACEntry88-$90000+$8000)
-	dc.w little_endian(DACEntry89-$90000+$8000)
-	dc.w little_endian(DACEntry90-$90000+$8000)
-	dc.w little_endian(DACEntry91-$90000+$8000)
-	dc.w little_endian(DACEntry92-$90000+$8000)
-	dc.w little_endian(DACEntry93-$90000+$8000)
-	dc.w little_endian(DACEntry94-$90000+$8000)
-	dc.w little_endian(DACEntry95-$90000+$8000)
-	dc.w little_endian(DACEntry96-$90000+$8000)
-	dc.w little_endian(DACEntry97-$90000+$8000)
-	dc.w little_endian(DACEntry98-$90000+$8000)
-	dc.w little_endian(DACEntry99-$90000+$8000)
-	dc.w little_endian(DACEntry100-$90000+$8000)
-	dc.w little_endian(DACEntry101-$90000+$8000)
-	dc.w little_endian(DACEntry102-$90000+$8000)
-	dc.w little_endian(DACEntry103-$90000+$8000)
-	dc.w little_endian(DACEntry104-$90000+$8000)
-	dc.w little_endian(DACEntry105-$90000+$8000)
-	dc.w little_endian(DACEntry106-$90000+$8000)
-	dc.w little_endian(DACEntry107-$90000+$8000)
-	dc.w little_endian(DACEntry108-$90000+$8000)
-	dc.w little_endian(DACEntry109-$90000+$8000)
-	dc.w little_endian(DACEntry110-$90000+$8000)
-	dc.w little_endian(DACEntry111-$90000+$8000)
-	dc.w little_endian(DACEntry112-$90000+$8000)
-	dc.w little_endian(DACEntry113-$90000+$8000)
-	dc.w little_endian(DACEntry114-$90000+$8000)
-	dc.w little_endian(DACEntry115-$90000+$8000)
-	dc.w little_endian(DACEntry116-$90000+$8000)
-	dc.w little_endian(DACEntry117-$90000+$8000)
-	dc.w little_endian(DACEntry118-$90000+$8000)
-	dc.w little_endian(DACEntry119-$90000+$8000)
-	dc.w little_endian(DACEntry120-$90000+$8000)
-	dc.w little_endian(DACEntry121-$90000+$8000)
-	dc.w little_endian(DACEntry122-$90000+$8000)
-	dc.w little_endian(DACEntry123-$90000+$8000)
-	dc.w little_endian(DACEntry124-$90000+$8000)
-	dc.w little_endian(DACEntry125-$90000+$8000)
-	dc.w little_endian(DACEntry126-$90000+$8000)
-	dc.w little_endian(DACEntry127-$90000+$8000)
-	dc.w little_endian(DACEntry128-$90000+$8000)
+	dc.w little_endian(DACEntry1-$70000+$8000)
+	dc.w little_endian(DACEntry2-$70000+$8000)
+	dc.w little_endian(DACEntry3-$70000+$8000)
+	dc.w little_endian(DACEntry4-$70000+$8000)
+	dc.w little_endian(DACEntry5-$70000+$8000)
+	dc.w little_endian(DACEntry6-$70000+$8000)
+	dc.w little_endian(DACEntry7-$70000+$8000)
+	dc.w little_endian(DACEntry8-$70000+$8000)
+	dc.w little_endian(DACEntry9-$70000+$8000)
+	dc.w little_endian(DACEntry10-$70000+$8000)
+	dc.w little_endian(DACEntry11-$70000+$8000)
+	dc.w little_endian(DACEntry12-$70000+$8000)
+	dc.w little_endian(DACEntry13-$70000+$8000)
+	dc.w little_endian(DACEntry14-$70000+$8000)
+	dc.w little_endian(DACEntry15-$70000+$8000)
+	dc.w little_endian(DACEntry16-$70000+$8000)
+	dc.w little_endian(DACEntry17-$70000+$8000)
+	dc.w little_endian(DACEntry18-$70000+$8000)
+	dc.w little_endian(DACEntry19-$70000+$8000)
+	dc.w little_endian(DACEntry20-$70000+$8000)
+	dc.w little_endian(DACEntry21-$70000+$8000)
+	dc.w little_endian(DACEntry22-$70000+$8000)
+	dc.w little_endian(DACEntry23-$70000+$8000)
+	dc.w little_endian(DACEntry24-$70000+$8000)
+	dc.w little_endian(DACEntry25-$70000+$8000)
+	dc.w little_endian(DACEntry26-$70000+$8000)
+	dc.w little_endian(DACEntry27-$70000+$8000)
+	dc.w little_endian(DACEntry28-$70000+$8000)
+	dc.w little_endian(DACEntry29-$70000+$8000)
+	dc.w little_endian(DACEntry30-$70000+$8000)
+	dc.w little_endian(DACEntry31-$70000+$8000)
+	dc.w little_endian(DACEntry32-$70000+$8000)
+	dc.w little_endian(DACEntry33-$70000+$8000)
+	dc.w little_endian(DACEntry34-$70000+$8000)
+	dc.w little_endian(DACEntry35-$70000+$8000)
+	dc.w little_endian(DACEntry36-$70000+$8000)
+	dc.w little_endian(DACEntry37-$70000+$8000)
+	dc.w little_endian(DACEntry38-$70000+$8000)
+	dc.w little_endian(DACEntry39-$70000+$8000)
+	dc.w little_endian(DACEntry40-$70000+$8000)
+	dc.w little_endian(DACEntry41-$70000+$8000)
+	dc.w little_endian(DACEntry42-$70000+$8000)
+	dc.w little_endian(DACEntry43-$70000+$8000)
+	dc.w little_endian(DACEntry44-$70000+$8000)
+	dc.w little_endian(DACEntry45-$70000+$8000)
+	dc.w little_endian(DACEntry46-$70000+$8000)
+	dc.w little_endian(DACEntry47-$70000+$8000)
+	dc.w little_endian(DACEntry48-$70000+$8000)
+	dc.w little_endian(DACEntry49-$70000+$8000)
+	dc.w little_endian(DACEntry50-$70000+$8000)
+	dc.w little_endian(DACEntry51-$70000+$8000)
+	dc.w little_endian(DACEntry52-$70000+$8000)
+	dc.w little_endian(DACEntry53-$70000+$8000)
+	dc.w little_endian(DACEntry54-$70000+$8000)
+	dc.w little_endian(DACEntry55-$70000+$8000)
+	dc.w little_endian(DACEntry56-$70000+$8000)
+	dc.w little_endian(DACEntry57-$70000+$8000)
+	dc.w little_endian(DACEntry58-$70000+$8000)
+	dc.w little_endian(DACEntry59-$70000+$8000)
+	dc.w little_endian(DACEntry60-$70000+$8000)
+	dc.w little_endian(DACEntry61-$70000+$8000)
+	dc.w little_endian(DACEntry62-$70000+$8000)
+	dc.w little_endian(DACEntry63-$70000+$8000)
+	dc.w little_endian(DACEntry64-$70000+$8000)
+	dc.w little_endian(DACEntry65-$70000+$8000)
+	dc.w little_endian(DACEntry66-$70000+$8000)
+	dc.w little_endian(DACEntry67-$70000+$8000)
+	dc.w little_endian(DACEntry68-$70000+$8000)
+	dc.w little_endian(DACEntry69-$70000+$8000)
+	dc.w little_endian(DACEntry70-$70000+$8000)
+	dc.w little_endian(DACEntry71-$70000+$8000)
+	dc.w little_endian(DACEntry72-$70000+$8000)
+	dc.w little_endian(DACEntry73-$70000+$8000)
+	dc.w little_endian(DACEntry74-$70000+$8000)
+	dc.w little_endian(DACEntry75-$70000+$8000)
+	dc.w little_endian(DACEntry76-$70000+$8000)
+	dc.w little_endian(DACEntry77-$70000+$8000)
+	dc.w little_endian(DACEntry78-$70000+$8000)
+	dc.w little_endian(DACEntry79-$70000+$8000)
+	dc.w little_endian(DACEntry80-$70000+$8000)
+	dc.w little_endian(DACEntry81-$70000+$8000)
+	dc.w little_endian(DACEntry82-$70000+$8000)
+	dc.w little_endian(DACEntry83-$70000+$8000)
+	dc.w little_endian(DACEntry84-$70000+$8000)
+	dc.w little_endian(DACEntry85-$70000+$8000)
+	dc.w little_endian(DACEntry86-$70000+$8000)
+	dc.w little_endian(DACEntry87-$70000+$8000)
+	dc.w little_endian(DACEntry88-$70000+$8000)
+	dc.w little_endian(DACEntry89-$70000+$8000)
+	dc.w little_endian(DACEntry90-$70000+$8000)
+	dc.w little_endian(DACEntry91-$70000+$8000)
+	dc.w little_endian(DACEntry92-$70000+$8000)
+	dc.w little_endian(DACEntry93-$70000+$8000)
+	dc.w little_endian(DACEntry94-$70000+$8000)
+	dc.w little_endian(DACEntry95-$70000+$8000)
+	dc.w little_endian(DACEntry96-$70000+$8000)
+	dc.w little_endian(DACEntry97-$70000+$8000)
+	dc.w little_endian(DACEntry98-$70000+$8000)
+	dc.w little_endian(DACEntry99-$70000+$8000)
+	dc.w little_endian(DACEntry100-$70000+$8000)
+	dc.w little_endian(DACEntry101-$70000+$8000)
+	dc.w little_endian(DACEntry102-$70000+$8000)
+	dc.w little_endian(DACEntry103-$70000+$8000)
+	dc.w little_endian(DACEntry104-$70000+$8000)
+	dc.w little_endian(DACEntry105-$70000+$8000)
+	dc.w little_endian(DACEntry106-$70000+$8000)
+	dc.w little_endian(DACEntry107-$70000+$8000)
+	dc.w little_endian(DACEntry108-$70000+$8000)
+	dc.w little_endian(DACEntry109-$70000+$8000)
+	dc.w little_endian(DACEntry110-$70000+$8000)
+	dc.w little_endian(DACEntry111-$70000+$8000)
+	dc.w little_endian(DACEntry112-$70000+$8000)
+	dc.w little_endian(DACEntry113-$70000+$8000)
+	dc.w little_endian(DACEntry114-$70000+$8000)
+	dc.w little_endian(DACEntry115-$70000+$8000)
+	dc.w little_endian(DACEntry116-$70000+$8000)
+	dc.w little_endian(DACEntry117-$70000+$8000)
+	dc.w little_endian(DACEntry118-$70000+$8000)
+	dc.w little_endian(DACEntry119-$70000+$8000)
+	dc.w little_endian(DACEntry120-$70000+$8000)
+	dc.w little_endian(DACEntry121-$70000+$8000)
+	dc.w little_endian(DACEntry122-$70000+$8000)
+	dc.w little_endian(DACEntry123-$70000+$8000)
+	dc.w little_endian(DACEntry124-$70000+$8000)
+	dc.w little_endian(DACEntry125-$70000+$8000)
+	dc.w little_endian(DACEntry126-$70000+$8000)
+	dc.w little_endian(DACEntry127-$70000+$8000)
+	dc.w little_endian(DACEntry128-$70000+$8000)
 DACEntry1:
 	dc.b 22
-	dc.w little_endian(S1KickEnd-S1Kick),little_endian(S1Kick-$90000+$8000)
+	dc.w little_endian(S1KickEnd-S1Kick),little_endian(S1Kick-$70000+$8000)
 DACEntry2:
 	dc.b 1
-	dc.w little_endian(S1SnareEnd-S1Snare),little_endian(S1Snare-$90000+$8000)
+	dc.w little_endian(S1SnareEnd-S1Snare),little_endian(S1Snare-$70000+$8000)
 DACEntry3:
 	dc.b 26
-	dc.w little_endian(S1TimpaniEnd-S1Timpani),little_endian(S1Timpani-$90000+$8000)
+	dc.w little_endian(S1TimpaniEnd-S1Timpani),little_endian(S1Timpani-$70000+$8000)
 DACEntry4:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry5:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry6:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry7:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry8:
 	dc.b 17
-	dc.w little_endian(S1TimpaniEnd-S1Timpani),little_endian(S1Timpani-$90000+$8000)
+	dc.w little_endian(S1TimpaniEnd-S1Timpani),little_endian(S1Timpani-$70000+$8000)
 DACEntry9:
 	dc.b 20
-	dc.w little_endian(S1TimpaniEnd-S1Timpani),little_endian(S1Timpani-$90000+$8000)
+	dc.w little_endian(S1TimpaniEnd-S1Timpani),little_endian(S1Timpani-$70000+$8000)
 DACEntry10:
 	dc.b 27
-	dc.w little_endian(S1TimpaniEnd-S1Timpani),little_endian(S1Timpani-$90000+$8000)
+	dc.w little_endian(S1TimpaniEnd-S1Timpani),little_endian(S1Timpani-$70000+$8000)
 DACEntry11:
 	dc.b 28
-	dc.w little_endian(S1TimpaniEnd-S1Timpani),little_endian(S1Timpani-$90000+$8000)
+	dc.w little_endian(S1TimpaniEnd-S1Timpani),little_endian(S1Timpani-$70000+$8000)
 DACEntry12:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry13:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry14:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry15:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry16:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry17:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry18:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry19:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry20:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry21:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry22:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry23:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry24:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry25:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry26:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry27:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry28:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry29:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry30:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry31:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry32:
 	dc.b 23
-	dc.w little_endian(S2Sample1End-S2Sample1),little_endian(S2Sample1-$90000+$8000)
+	dc.w little_endian(S2Sample1End-S2Sample1),little_endian(S2Sample1-$70000+$8000)
 DACEntry33:
 	dc.b 1
-	dc.w little_endian(S2Sample2End-S2Sample2),little_endian(S2Sample2-$90000+$8000)
+	dc.w little_endian(S2Sample2End-S2Sample2),little_endian(S2Sample2-$70000+$8000)
 DACEntry34:
 	dc.b 6
-	dc.w little_endian(S2Sample3End-S2Sample3),little_endian(S2Sample3-$90000+$8000)
+	dc.w little_endian(S2Sample3End-S2Sample3),little_endian(S2Sample3-$70000+$8000)
 DACEntry35:
 	dc.b 8
-	dc.w little_endian(S2Sample4End-S2Sample4),little_endian(S2Sample4-$90000+$8000)
+	dc.w little_endian(S2Sample4End-S2Sample4),little_endian(S2Sample4-$70000+$8000)
 DACEntry36:
 	dc.b 27
-	dc.w little_endian(S2Sample5End-S2Sample5),little_endian(S2Sample5-$90000+$8000)
+	dc.w little_endian(S2Sample5End-S2Sample5),little_endian(S2Sample5-$70000+$8000)
 DACEntry37:
 	dc.b 10
-	dc.w little_endian(S2Sample6End-S2Sample6),little_endian(S2Sample6-$90000+$8000)
+	dc.w little_endian(S2Sample6End-S2Sample6),little_endian(S2Sample6-$70000+$8000)
 DACEntry38:
 	dc.b 27
-	dc.w little_endian(S2Sample7End-S2Sample7),little_endian(S2Sample7-$90000+$8000)
+	dc.w little_endian(S2Sample7End-S2Sample7),little_endian(S2Sample7-$70000+$8000)
 DACEntry39:
 	dc.b 18
-	dc.w little_endian(S2Sample5End-S2Sample5),little_endian(S2Sample5-$90000+$8000)
+	dc.w little_endian(S2Sample5End-S2Sample5),little_endian(S2Sample5-$70000+$8000)
 DACEntry40:
 	dc.b 21
-	dc.w little_endian(S2Sample5End-S2Sample5),little_endian(S2Sample5-$90000+$8000)
+	dc.w little_endian(S2Sample5End-S2Sample5),little_endian(S2Sample5-$70000+$8000)
 DACEntry41:
 	dc.b 28
-	dc.w little_endian(S2Sample5End-S2Sample5),little_endian(S2Sample5-$90000+$8000)
+	dc.w little_endian(S2Sample5End-S2Sample5),little_endian(S2Sample5-$70000+$8000)
 DACEntry42:
 	dc.b 29
-	dc.w little_endian(S2Sample5End-S2Sample5),little_endian(S2Sample5-$90000+$8000)
+	dc.w little_endian(S2Sample5End-S2Sample5),little_endian(S2Sample5-$70000+$8000)
 DACEntry43:
 	dc.b 2
-	dc.w little_endian(S2Sample6End-S2Sample6),little_endian(S2Sample6-$90000+$8000)
+	dc.w little_endian(S2Sample6End-S2Sample6),little_endian(S2Sample6-$70000+$8000)
 DACEntry44:
 	dc.b 5
-	dc.w little_endian(S2Sample6End-S2Sample6),little_endian(S2Sample6-$90000+$8000)
+	dc.w little_endian(S2Sample6End-S2Sample6),little_endian(S2Sample6-$70000+$8000)
 DACEntry45:
 	dc.b 8
-	dc.w little_endian(S2Sample6End-S2Sample6),little_endian(S2Sample6-$90000+$8000)
+	dc.w little_endian(S2Sample6End-S2Sample6),little_endian(S2Sample6-$70000+$8000)
 DACEntry46:
 	dc.b 8
-	dc.w little_endian(S2Sample7End-S2Sample7),little_endian(S2Sample7-$90000+$8000)
+	dc.w little_endian(S2Sample7End-S2Sample7),little_endian(S2Sample7-$70000+$8000)
 DACEntry47:
 	dc.b 11
-	dc.w little_endian(S2Sample7End-S2Sample7),little_endian(S2Sample7-$90000+$8000)
+	dc.w little_endian(S2Sample7End-S2Sample7),little_endian(S2Sample7-$70000+$8000)
 DACEntry48:
 	dc.b 18
-	dc.w little_endian(S2Sample7End-S2Sample7),little_endian(S2Sample7-$90000+$8000)
+	dc.w little_endian(S2Sample7End-S2Sample7),little_endian(S2Sample7-$70000+$8000)
 DACEntry49:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry50:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry51:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry52:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry53:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry54:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry55:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry56:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry57:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry58:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry59:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry60:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry61:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry62:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry63:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry64:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry65:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry66:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry67:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry68:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry69:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry70:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry71:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry72:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry73:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry74:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry75:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry76:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry77:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry78:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry79:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry80:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry81:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry82:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry83:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry84:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry85:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry86:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry87:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry88:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry89:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry90:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry91:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry92:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry93:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry94:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry95:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry96:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry97:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry98:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry99:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry100:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry101:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry102:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry103:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry104:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry105:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry106:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry107:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry108:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry109:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry110:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry111:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry112:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry113:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry114:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry115:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry116:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry117:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry118:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry119:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry120:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry121:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry122:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry123:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry124:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry125:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry126:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry127:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 DACEntry128:
 	dc.b 1
-	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$90000+$8000)
+	dc.w little_endian(SilentSampleEnd-SilentSample),little_endian(SilentSample-$70000+$8000)
 S1Kick:	binclude "sound/s3k/dac/S1 kick.dpcm"
 S1KickEnd:
 S1Snare:	binclude "sound/s3k/dac/S1 snare.dpcm"
@@ -809,13 +809,14 @@ S2Sample7End:
 SilentSample:
 	dc.b 0
 SilentSampleEnd:
-	if * > $98000
+        shared SilentSampleEnd
+	if * > $78000
 	fatal "DAC bank overflow"
 	endif
-        if * > $96000
-        fatal "DAC samples overlap Egg Barrier music"
+        if * > $75800
+        fatal "DAC samples exceed the fixed sound slot"
         endif
-        org $96000
+        org $76000
 Music9A:
         include "sound/s3k/music/Mus9A - Egg.asm"
         shared Music9A
@@ -831,10 +832,10 @@ Music9C:
         shared Music9C
 MusicSodaPopEnd:
         shared MusicSodaPopEnd
-        if * > $98000
+        if * > $78000
         fatal "Egg Barrier music overlaps SEGA PCM"
         endif
-	org $98000
+	org $78000
 SEGA_PCM:
 	binclude "sound/dac/sega.pcm"
 SEGA_PCM_End:

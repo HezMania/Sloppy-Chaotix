@@ -539,3 +539,372 @@ health phases to defeat and the actual hub exit, without player death. The
 fixtures also assert actual in-fight party/placeholder identity, rather than
 reading the selection byte after the hub resets it. Build/visual/timing
 acceptance is not inferred from these guided gameplay results.
+
+Integrated flash correction is additionally verified on the fully assembled
+5447 adapter artifact (`boss-md-capture-adapters-v2.32x`, SHA256
+`544726695082fab862ca503da94349ba1a4e6c7d9dcd29863832ae341b2dbf1b`):
+BBZ completes eight actual hits, defeat/hub return and release in all six
+canonical party modes0..5. The import hook matches the unique alternate LEA
+instruction directly, preserving the intervening original comment.
+
+The optional `BOSS_COMBAT_PIPELINE=1` path now performs a real cold Mode2 park,
+waits for five physical presentations, enables FIFO/main producers, and settles
+60 frames before guiding attacks. On5447, SSZ/CTTZ eight-hit defeats and Kai's
+three complete health phases pass in Sonic/Tails mode1, followed by the actual
+hub load with OwnerMagic/Mode cleared by the scene barrier. No serialized
+render-state/timing observer is instantiated for these gameplay checks; no
+speed conclusion follows. Player flash timers and guided poses remain explicit
+collision-isolation controls. MainCapture eligibility remains3/5/7 pending
+closure of the other scenes' transitive producer ownership audits.
+
+### Explicit main-capture eligibility for all seven encounters (FB9E)
+
+After the independent all-seven MD-producer and transitive MM pending-row bus
+ownership proofs closed, `BPN_MainCaptureEnabled` now accepts encounters1..7.
+The game-mode, persistentOwnerMagic, Mode2, explicitMainEnable1, Debug Mode and
+pause guards remain unchanged. AllGPRs are preserved. No level-select or default
+activation is enabled. Artifact `boss-main-all-seven.32x`, SHA256
+`fb9ef2b65aab5c3d51455bea83faf38cb7dc975b838ef6a520eba68302cd0aee`.
+
+The actual68000 predicate/credit fixture passes576 combinations with explicit
+all-seven expected scope, nine fresh-scene clears, realIRQ credit reservation,
+no-charge backpressure, one-accept/LastStart/backlog/wrap and both-port edges.
+The separate input snapshot fixture passes256 snapshots and288 hardware cases.
+All seven encounters pass three real cold/debug/placement/resume rounds and
+pause→A/hub→fresh-visit ownership/flag-clearing checks.
+
+The pause oracle now avoids writing over native terrain atFF2000. Its narrow
+pause-drain hook retains only the64-byte presented header at7E80 and slot pointer
+at7EC0. Drain clears only headers, so the immutable stream body remains available.
+The host reconstructs an oracle, writes it intoSlot0 only inside the isolated
+saved-state replay branch, and restores the original paused state before unpause.
+
+A test-ROM-only EndNative boundary hook now guarantees the meaningful pending
+case on every scene: it records the full NativeReady&&!MDReady ticket, defers
+that single main-capture call and latches Start for the NORMAL MainLoop PauseGame
+caller. RealFinishNativeReady must capture/present/drain that exact ticket.
+All21 pause cycles across all seven encounters pass latest-ticket preservation,
+VRAM/CRAM/VSRAM/display registers, actual displayed32X framebuffer/fullCLUT,
+20 paused-frame stability, replay idempotence and fresh-epoch resume. The selector
+negative control replacingFinishNativeReady withRTS fails as required: expected
+pendingticket122 but only121 presented. Timing thresholds remain unchanged and
+these correctness checks do not establish NTSC speed.
+
+The strict host-only ring workload metric also recognizes MM's documentedFFFF
+deferred-list sentinel only for Egg1/MM with valid cached extents. It records
+both96-slot visible-ring scan candidates and exactMM coarse-potential bounds;
+the existing minimum remains applied to coarse potential. An actualMM builder
+normal/deferred comparison passes48 role cases and three invalid-context
+rejections. No gameplay, candidate builder, workload or timing threshold changes.
+
+### CTTZ compact compound producer prototype (native proof)
+
+The source-only bank-map-hoist idea was held: a no-save census measured1,802
+compound callbacks and4,404 per-piece lookups over213 CTTZ updates (2.44pieces
+percall), suggesting only2–3 scanlines of lookup savings. Actual aggregate
+CB_QueueCompound work measured45.12 scanlines per update at median8 callbacks
+(instrumentation included). A larger exact visual-expansion offload is therefore
+being prototyped, with source physics and all original actor fields preserved.
+
+Only CTTZ bank55/resource0 and the already validated owned-FIFO full-record
+latch may use the prototype. A sorted32-entry original-ROM-pointer catalog is
+looked up without rewriting the tagged `$10` field. Static reachability includes
+all targets of9D3704/3790/3798/38CC; dynamicWork+1A/+36 and unknown pointers retain
+legacy expansion. The native frame map has57 frames, not64; invalid parts are
+filtered by the generated catalog using that exact mapping.
+
+Two records describe scales/catalogID and worldXY/depth/globalflip. Crucially,
+the original logical N records are still reserved: N=validParts times1 for
+normalizedunity scale or2 for explicit scale. Offload requiresN>=2 and allN
+remaining slots; otherwise the exact original partial/saturation path runs.
+Only tags of theN−2 placeholders are zeroed. CaptureObjects must expand those
+N original records in order and skip theirN source positions. This retains all
+native count, palette-pending, capacity, dirty and FIFO semantics. No wire-count
+reduction or virtual count is introduced. The native helper/catalog occupy the
+separately guarded95200..95800 padding;95000..95200 remains FF for strict probes.
+Other historical diagnostic tools must not overwrite the new helper region.
+
+Independent CPU-only diagnostic on FB9E:50,112 actual68000 cases pass all32IDs,
+allflips, zero/unity/nonunity scales, every capacity0..128 and unknownRAM/bank/
+resource/flag/other-encounter fallbacks. The independent expanded-record oracle
+matches all768 bytes, logical count and dirty masks. The64-byte actor and tagged
+pointer remain identical. FormalA0/D3/D7/A4/A5/A6 are preserved; all fallback
+scratch registers/CCR also match. Eight actualCB_FlushPalette capacity cases
+preserve all20 pending bytes and admitted payloads exactly. Diagnostic SHA256
+`7a8ff2aea4494f8e32823e01127dcfd2529a5946c072efe8a5f8b6295368f989`.
+No descriptor is published to the oldGPU in this mailbox proof. MatchingGPU
+expansion, pixel/order, integrated gameplay and NTSC evidence remain required.
+
+The fully regenerated matching prototype is `boss-cttz-compound-full.32x`, SHA256
+`5c4479ceec35a87fe25b4aeaf6f9e6150c6118591c4ae3bcff5943d861ffa505`.
+The actual integrated helper/legacy entry passes the same50,112 CPU cases and
+eight production-gate/palette-capacity cases. Owned Sonic/Tails and Knuckles
+solo guided fights each pass eight real hits, defeat and actual hub drain,
+with compact-node activity asserted positive. GPU/pixel/timing evidence remains
+separate. Native aggregate Compound work falls from45.12 to29.58 scanlines at
+median8callbacks in the matched diagnostic style (probe overhead included).
+
+A further read-only audit identifies the two intentionally uncatalogued dynamic
+lists atWork+1A/+36. Source8B7CFE writes exactly seven4-byte tuples per list,
+frame17hex each, flags0 with the final endbit80, deriving signedbyte offsets
+from the original interpolated parent endpoints. A5C44 no-save census measured
+190 dynamic callbacks/1,330 lookups over232updates. A separate single-burst
+weighted probe measured94 callbacks over182updates: active two-call median
+33.73scanlines,9.09scanlines weighted over all updates, including overhead.
+An inlineID127 extension is under design only; these mutable physics-owned
+lists must remain unchanged and be copied into the sealed packet. Unknown
+pointers, invalid frames or non-seven-part termination must retain legacy
+fallback. No dynamic offload implementation is claimed by this section.
+
+### Integrated dynamic compounds (2F48450B)
+
+The integrated native producer passed 66,376 actual-68000 cases: 50,112 static catalogue regressions and 16,264 dynamic seven-tuple cases. The oracle compares the complete expanded 768-byte list, logical count, dirty masks, actor/source immutability and fallback register/CCR behavior. Thirty-two additional production-gate/palette-capacity cases cover both RAM tables, unity/nonunity scale and eight near-capacity starts; all pending bits and admitted palette records match. These correctness tests do not establish NTSC speed.
+
+### Egg owned-FIFO control (experimental, 7CF1AFAD)
+
+The Egg pose ABI is the same six-byte record stream used by the other bosses. The immutable slot copy, odd padding, FIFO DMA length and trailing-four-byte restore have no bank-specific format. A diagnostic ROM derived from 8CBD73CC changes only the BEQ at 3B120E to NOP (plus checksum), allowing the existing explicit UseFIFO flag to select FIFO for Egg. The earlier Egg full-transfer branch, legacy writer, delta exclusion and FullRecordFlag exclusion remain unchanged. Production policy is unchanged.
+
+The control passed all 129 counts with complete 768-byte committed-list/canary checks, partial 2/126/127/128-record pauses and finish-before-cancel, eight two-slot ownership/wrap cases and 96 invalid ownership cases. Unsaved live Egg cold-entry and three Debug Mode round trips observed 125 actual FIFO starts without faults. An unsaved atomic phase probe measured stable same-IRQ upload medians of 24.48 scanlines for pairs and 12.87 for FIFO. This is a cost diagnostic, not full presentation, pixel or NTSC acceptance; those remain separate requirements.
+
+### BBZ ten-part native prototype (CPU proof pending)
+
+The public helper retains the historical `CB_QueueCTTZCompound` symbol because fixtures and the CTTZ path use it; it now also accepts the narrowly gated BBZ list. Its leading comment identifies both encounters.
+
+Source `CB_loc_8B36AA` selects bank24 and the tagged pointer `CB_Work+4`. `CB_sub_8B3968` reconstructs the ten tuples from original `CB_unk_9D218C`, then changes signed-byte X/Y offsets using source body dimensions. The native adapter leaves this construction and every gameplay field intact. The validator accepts only this exact RAM pointer, bank24, resource mode0, and the ten original frame/flag words: 1700,1701,1800,1801,1802,1803,1A00,1A01,1900,1981. It does not require fixed positions: all40 source bytes are captured into the immutable packet. A changed frame/flag, unknown pointer/bank/resource, unavailable FIFO ownership or insufficient full-N capacity uses the original native expansion.
+
+The descriptor reserves exactly N10 unity or N20 explicit-scale logical records, with the same two-record header followed by40 inline geometry bytes. The GPU must consume the entire original N positions before reading subsequent tags; source and actor memory remain unchanged. This is a visual expansion optimization, not replacement gameplay. The independent native CPU fixture holds the publisher in a mailbox, so it may validate a protected native-only diagnostic with old graphics banks without sending these descriptors to that older GPU. Such a diagnostic is not a playable integrated candidate.
+
+The protected native-only diagnostic39EA5FE0 (D259 graphics deliberately retained) passed9,308 actual-68000 BBZ cases:6,942 descriptor admissions and2,366 exact legacy fallbacks. This covers all129 counts, four flips, zero/unity/nonunity scales, signed-coordinate wrap positions, every frame/flag word mutation and invalid scope/pointer/resource/ownership. Accepted A2 restoration and carry-clear are explicit assertions; fallback scratch registers/CCR match the original expansion. Sixteen additional actual production-gate/palette-capacity cases preserve all20 pending bytes, final logical count and admitted palette records. No new descriptors were sent to the older GPU. Integrated graphics, gameplay and NTSC remain unverified for this prototype.
+
+The matching integrated CDCEA56B build repeats all9,308 BBZ native cases and16 actual palette-capacity cases successfully. Real guided rolling-player collisions also complete eight hits and the actual hub transition in Sonic/Tails mode1 and Knuckles-solo mode4, with Main/FIFO cold ownership and at least one real dynamic node required. Boss health/phases and artwork are unchanged; player positions/rolling velocity and flash timers are controlled by the gameplay fixture. Sonic/Tails observes actual partner capture/release; both modes clear controls and pipeline ownership in the hub. Parent strict timing remains failed: BBZ normal1791/1800 and busy1142/1800 updates (busy1143 physical flips); this implementation does not establish full NTSC speed.
+
+### BBZ stable horizontal-scroll ownership
+
+BBZ keeps its original varying eight-line parallax bands and line-scroll mode. Only encounter2/act4 with explicit owned Main/FIFO eligibility may reuse an unchanged table. Generated-table and successfully sealed-stream keys are separate epoch/X/BGY/valid tuples at FF7D50 and FF7D58. Background-Y calculation and scroll flags still run every update. Ordinary encounters reject cache reads before the key address is reached and never write these terrain aliases; lifecycle invalidation is reached only from owned cold/initialize/drain reset.
+
+A4BEC541 passes9,440 actual-68000 cases with9,386 counted reuse entries, comparing all896 table bytes,14 background-scroll bytes, BGY/duplicate/flags, all15 registers and CCR. Stale epoch/X/BGY/magic keys force the original fill; epoch0/FFFF wrap is covered. Twelve ordinary-encounter cases preserve all16 underlying chunk bytes. BC96 is a retained negative: its aligned-row exit incorrectly used the last table value's flags instead of the original zero SUB result.
+
+Actual cold entry, three Debug Mode cycles, hub/fresh-scene reset and three pending-NativeReady physical pause cycles pass. Guided Sonic/Tails and Knuckles-solo eight-hit fights pass with unchanged health/phases and real dynamic nodes; observed camera positions86/88 exercise both full scroll captures80/77 and omissions1542/1631. Full physical MD memory/registers, 32X framebuffer and CLUT remain stable during pause, and the exact pending ticket is presented before drain.
+
+3FDD7655 adds an explicit slot-epoch check before sealed-key publication. Its162-byte generation helper is byte-identical to A4BE; the292-byte Deform body differs only in its final relocated Publish JMP. Generation proof therefore carries forward; targeted seal/error/reset proof remains separate. Strict timing is still failed (A4BE normal1793/1800, busy1281/1800), despite measurable improvement over CDCE busy1142.
+
+3FDD seal publication closes with224 actual MainSeal/error/epoch/reset cases (arena), including the explicit wrong-slot-epoch rejection. Renderer hardware checks retain identical physical scroll across an omitted successor and predecessor replay. No threshold changes accompany these proofs; all busy timing remains below the required target.
+
+### BBZ static suffix prototype (pending integrated proof)
+
+The native dispatcher recognizes only bank24/resource0, the aligned original eight-part list `CB_unk_8B3464+4*i` (IDs0..7, K8-i), and original two-part `CB_unk_9D21D4` (ID8,K2). It routes known RAM geometry to the unchanged ID127 validator. The common scale, full-N capacity, palette admission and placeholder path are reused. ID7 at unity has N1 and therefore retains the original path; nonunity N2 is admissible. Unknown or unaligned pointers keep the original expansion. The GPU catalogue is the original32-byte base plus8-byte two-part list, not invented artwork. No implementation acceptance or NTSC claim is made before CPU, GPU and real-fight proofs.
+
+
+Current static-BBZ funding checkpoint (12F0652E)
+------------------------------------------------
+The unchanged400-byte native ring-floor solver now owns95800..95990, inside
+the audited DAC-tail FF padding before Music9A at96000. Actual SilentSampleEnd
+is94D59. Source assembly rejects DAC growth past95800; build_sound checks
+SilentSampleEnd and every original byte95800..95FFF remainsFF before the
+native include replaces it. Native code end is guarded at96000. The original
+sound ROM remains byte-identical, and final audio outside all explicitly
+owned code/map holes is compared byte-for-byte. Relocated RingFloor parity
+is an independent required CPU proof, not inferred from assembly.
+
+Static validator and original40-byte BBZ tuple data are funded by the released
+controller extent. Actual NativeEnd3B1BD8/NativeHigh3B1BE0 retains8bytes of FF
+prefetch padding under the same minimum-eight-byte guard. Shared258008 and
+all existing SDRAM/stack/capacity limits remain unchanged. Strict95000..95200,
+key/helper95200..95400 and profiler95400..95800 ownership stays separate.
+The candidate leaves300archive bytes; it remains unpublished and unaccepted
+until native/GPU exactness, floor parity and strict timing checks complete.
+
+The initial12F0652E nine-ID implementation passes73,404 CPU cases and2,322 production-gate/palette-capacity cases (all129 counts for eachID at unity/nonunity). Relocated RingFloor also passes204,800 actual-dispatch cases with all eleven scene/synthetic result grids and hashes identical to original3FDD, including ordinary fallback and Kai zero/replacement-index guards. Its diagnostic hook uses only checked-free95400..95800 and synthetic index95C00..96000, preserving resident helpers and relocated floor code.
+
+The steady BBZ source uses `CB_unk_9D21B4` much more often than the startup suffixes. ID9 therefore accepts that exact ten-part ROM list, with its final two tuples shared by existing ID8. The resident static data is72 original bytes (32-byte suffix base plus40-byte ten-part base), with frame0/2/4/6/8 direct-model identity asserted by the graphics compiler. F8852BF4 passes81,320 static CPU cases,9,308 dynamic regressions and2,580 actual production-gate/palette-capacity cases. Guided mode1/mode4 eight-hit fights pass with both real static and dynamic nodes, moving camera, full/omitted scroll records, actual defeat and hub control release. Parent strict busy timing improves to1392/1800, still failed; normal1794/1800 also remains failed.
+
+### Full-FIFO lost-ring append prototype
+
+66E61FCE adds only a caller FullRecordFlag guard and48-byte append helper after the relocated floor solver. The helper uses the shared original `BPN_RecordTail`, preserving short-list and overflow CCR behavior. FullFlag0 still executes EB_Record; the source lifecycle owns the valid FullFlag1/all-pair dirty invariant. Every hidden or visible ring pose is still submitted up to the original128-record cap, with unchanged physics, collection, lifetime and animation. The complete native tail is now bounded by `BPN_RingAppendROMEnd=$959C0`; diagnostics must not treat RingFloorROMEnd as the free-code boundary.
+
+All4,026 actual-68000 cases pass for all15 registers/CCR, all768 pose bytes, counts/dirty masks, zero through128 and overflow129/FFFF, ordinary/Egg fallback, render bounds, wrap camera and unchanged poses. Actual Sonic and Tails each collect a source RingLoss once with valid collision candidates under cold-owned Main/FIFO;24 instrumented helper calls prove the fast append was exercised. Real guided BBZ mode1/mode4 eight-hit defeats and hub/control release also pass with static/dynamic nodes and changing-camera scroll hit/miss evidence. Strict busy timing remains failed: BBZ1422/1800, CTTZ1007/1800 and Egg1452/1800; the Egg FullFlag0 guard adds a small fallback cost.
+
+### Rejected direct Palette16 decoder experiment
+
+F6B6A619 replaces the bank13 codec1 packed-RLE/backward expansion with direct 8bpp output only for even, aligned, non-overlapping resident-source cases. Independent actual-SH2 direct-entry proofs pass292 vectors on both E871 and F6B6;128 F6B6 cases explicitly reach the fast path, distinguished by its outgoing scratch R11. Outputs, formal registers/PR/SP/MACL/MACH/SR, nibble order, high CLUT bytes, odd/unaligned/overlap fallback, wet-key common finish and whole-SDRAM write canaries match. Baseline E871 cache/Pose proof also completes300 cases including eight cache hits. Parent stopped the rejected prototype's slower Pose extension after238 fully asserted cases;62 remain unverified. These exact counts are archived in test-cttz-palette16-independent-summary.json.
+
+The prototype was rolled back because strict busy timing regressed to1014/1800 versus E8711040/1800 (normal1474 versus1472, both failed). No real-fight expansion was performed for the rejected decoder. The best source baseline retains native ring append plus mirrored CTTZ rendering, without the direct Palette16 or resident-purge experiments.
+
+### Native BBZ source-group attribution (diagnostic only)
+
+The E871 per-group probe classifies source group24 before each CB_Actor callback, stores the group on the wrapper stack through mutations/deletion, preserves source registers/CCR, and publishes cumulative counters with a version guard. Across1800 video frames/six unchanged ring bursts it measures group10 (`CB_sub_8B366C`)9.75 lines/call and group1C (`CB_sub_8B3C86`)8.14, followed by group2 main body6.43. Other persistent groups are about3�5 lines. All values include wrapper overhead; excluded blank/IRQ spans are reported. Instrumentation slows the workload to1254 updates and a peak82 rings, so these figures are attribution with substantial ring-feedback/phase bias, not timing acceptance.
+
+A separate helper-only probe confirms every one of1624 square-root calls belongs to group1C, averaging3.50 measured lines/call across1668 updates/1800 videos. That source uses sqrt only to compare against a byte-wrapped radius before recomputing the repulsion angle. Any proposed squared-distance shortcut must preserve floor-sqrt threshold `(R+1)^2` and the original signed-word behavior for squared distance at least40000000; no math or gameplay change has been implemented.
+
+### Exact leading-zero square-root experiment (pending timing decision)
+
+The isolated `CB_CalcSqrt` prologue skips only zero input bit-pairs: eight for
+unsigned inputs below 65536, four below 2^24, and none otherwise. It then enters
+the unchanged original loop. The complete retail entry remains available as
+`CB_CalcSqrtOriginal`; incoming D0 high16 is preserved by word-sized shifts.
+The helper occupies44 bytes after the RingLoss append helper and exports
+`CB_SqrtROMEnd` for diagnostic allocation bounds.
+
+Before the candidate build, `test_boss_sqrt.py` compared88,443 actual68000 calls
+against the original E871 ROM: exhaustive all65,536 16-bit inputs plus 32-bit
+squares/boundaries/random and explicit CCR cases. All15 GPRs and outgoing CCR
+matched; independent integer-root/remainder checks also passed. This establishes
+functional parity, not gameplay or NTSC speed. Candidate integration/timing
+results remain separate; no workload or timing threshold changes are permitted.
+
+The integrated immutable candidate `boss-sqrt-leading-zero.32x`, SHA256
+82C536961D6D42B8819300E1E335222F6CA9D89EEDEDFADA02FCBCB9A751EB87,
+passed the same88,443 actual68000 cases through its production public entry.
+The44-byte helper is byte-identical to the prebuild diagnostic proof. Arena
+verified shared/private banks unchanged from E871 and primaryF964 protected.
+Parent ran all14 strict normal/busy encounter cases: other six encounter result
+counts were identical to E871; BBZ normal stayed1794/1794 (hold1), while busy
+improved1422→1683 updates/flips (hold1). Both BBZ cases still FAIL the unchanged
+1798 minimum. The exact shortcut is retained for its measured busy gain; no
+full-speed claim follows. Logs: `TEMPfolder/boss-sqrt-{normal,busy}-{1..7}.log`.
+
+### Remaining BBZ group10 attribution after exact square root
+
+A read-only ROM-wrapper probe of `CB_sub_8B3968` on82C5 over1800 physical frames
+and six original32-ring bursts measured1683 calls, all preclassified group10,
+mean2.138 scanlines INCLUDING wrapper overhead, zero IRQ/blank exclusions.
+There were1683 native updates and peak32 ring actors. The constructor therefore
+has a smaller total budget than the older group10 callback aggregate suggested;
+its DIVU10 and eight DBF-adjusted tuples do not expose a substantial exact CPU
+saving. It also publishes actor$1C for HoldPlayer, so it cannot be omitted as
+visual-only work. No production changes followed this audit.
+
+The sqrt busy gain must be understood with workload feedback: E871's slower
+updates allowed256-update RingLoss lifetimes to overlap subsequent bursts spaced
+300 physical frames, reaching82 actors. The same six source32-ring bursts on
+82C5 peak at32 because updates allow expiry before the next burst. No lifetime,
+actor, candidate, burst, or threshold was reduced. Consequently the261 extra
+updates are not a direct isolated-cycle estimate of the small square-root
+shortcut. Probe report: `probe-bbz-tuple-groups.json`; source wrapper preserves
+GPR/CCR and uses no state-save/load, but remains diagnostic rather than timing
+acceptance.
+
+### SSZ static compact producer independent CPU proof
+
+`boss-ssz-static-compounds.32x` SHA256
+A29C743E5363CA64AE0FAF12445B31730AFFFBDF198AA3D71BA8CDC5FDE3393F
+passed43,464 actual68000 cases against `CB_QueueCompoundOriginal`, using the
+production public gate with the gameplay publisher held by the mailbox. There
+were20,259 compact accepts and23,205 exact legacy fallbacks. Coverage includes
+all24 catalogue IDs, count0..129, four mirrors, zero/unity/nonunity/asymmetric
+scales, signed/wrapped coordinates, unknown ROM/RAM and unaligned pointers,
+invalid encounter/bank/resource/full-writer guards. Independently reconstructed
+all768 packet bytes, count, dirty/pair masks and immutable64-byte source actor
+matched. Accepted nodes preserve formal caller registers/carry/A2; scratch
+registers intentionally differ from legacy expansion and are not claimed exact.
+Fallback compares all output GPRs/CCR apart from diagnostic wrapper A5 identity.
+The initial catalogue explicitly excludes sliced models34/38; future inclusion
+requires separate original slice-capacity proof. GPU expansion and NTSC timing
+are separate validations. Tool: `test_boss_ssz_compact_cpu.py`; report:
+`test-boss-ssz-compact-cpu.json`.
+
+The revised public native gate order was independently retested on
+`boss-ssz-static-gate-order.32x` SHA256
+A1A3A249B8928E12CFC0479F4271242DD46621859A1400D7B74961746A563F4A:
+all43,464 cases passed again (20,259 accepted/23,205 exact fallbacks). The A29C
+report is preserved as `test-boss-ssz-compact-cpu-a29c.json`; current report/log
+are `test-boss-ssz-compact-cpu.json` and `ssz-compact-cpu-gate-order-proof.log`.
+A later GPU-only candidate may inherit this native proof only when the relevant
+native gate/helper/map/original bytes AND runtime addresses are unchanged.
+
+### Fusion startup final-packet race (selected functional groups1–3)
+
+The stock083D Fusion BBZ frozen GSX has documented GST native RAM at file2478,
+stage0204/gameMode0C, ColdPhase1/Owner0/ModeRequest2/Mode0/FIFOphase0. Native
+PC124F2 is WaitForVBla with return15838, before BPN_BeginUpdate. Its native
+sequence is103A, last even acknowledgement1008. Independently matching five
+immutable shared-ROM code regions locates big-endian SDRAM at64A78; actual
+QueuedFrame6002610 is1008 and ObjectWorkerStatus602E2F8 is0. The captured packed
+frame with only its consumed4000 bit added uniquely matches the post-SDRAM COMM
+vector atA4A85: COMM8=503A, COMM10=6001. Unknown Fusion RV/DMA extension offsets
+are explicitly not guessed. Parser: `read_fusion_gsx_startup.py`.
+
+Source exposes an exact deadlock: Master setsR14 beforeCaptureObjects, then
+requires exactCOMM8 equality. Native IRQ consumption can add4000 during this
+window, causing capture validation to discard without queueing. ColdPrepare's
+phase1 freezes publication while waiting for that lost final ACK. The guarded
+Mars_ConsumeFrame now defers legacy consumption for liveboss1..7/gameModeLevel,
+debugoff and ModeRequest2, including the phase0 window before phase1 publication.
+Normal ModeRequest0 legacy behavior is unchanged; no ACK is synthesized.
+
+`test_boss_cold_consume_race.py` on7B17A144048DBAEA24070B1B4D32E5C7F79C97C967CEC0A82133534815672499
+forces this instruction-order race using actual68000 old/new consume and actual
+SH2 CaptureObjects/validation/shader/SwapBuffer/slave ACK. Original control:
+2916→6916 consumed, QueuedFrame/ACK stay2914,12ColdPrepare retries remainCold1.
+Guarded control:2916 staysvalid, QueuedFrame/actualACK advance2916, actual
+park/configure completesOwner4250/Cold0. Correctness state fixtures are used;
+this is not NTSC evidence or a claim that Fusion has been fixed. Separate RV
+control-byte preservation1/5/1 is included in the candidate; source audit found
+old0/4/0 writes incorrectly discarded the boot-initialized mappingbit.
+
+On7B17 the consume regression additionally passed180 actual68000 scope/GPR
+cases covering encounter0/1/2/7/8, ModeRequest0/1/2, debugoff/on, Level/pre-level,
+and unowned/ownedMode2 combinations. Ordinary ModeRequest0, debug fallback and
+invalid contexts retain legacy consumption; valid cold intent and already-owned
+Mode2 preserve the pending packet. D1+ registers remain unchanged.
+
+Selected FIFO functional regressions on the same hash passed2,304 actual68000
+loop ABI cases with explicitRV1 assertion, plus all129 counts for both
+NativeReady0 and1 through actual68000/SH2 DMA. Full768-byte committed/frame
+canaries, padding, ticket/epoch rejection and GPR checks passed. Each run paused
+partial2/126-count transfers12videos then resumed;127/128-count transfers finished
+the immutable remainder before cancellation/drain, with final TCR0/CHCR0.
+The old-loop reference changes only the explicitly counted DREQ writes to1/5/1;
+no packet/ABI result is normalized away. The archived legacy partial-abandon
+cancel diagnostic also uses correct RV writes but is not invoked as proof of
+safe cancellation. No NTSC tests were selected or run for this startup work.
+
+Combined startup7B17 selected1–3 lifecycle validation passed all seven bosses
+in Sonic/Tails paired mode1 and Knuckles-solo mode4:14 startup/retry/debug
+placement/root-preservation/pause-to-hub/title cases,42 debug roundtrips. A
+separate seven-boss cold/debug fixture passed21 roundtrips with epoch, ownership,
+FIFO/Main reconfiguration checks. Entry requests execute at native callbacks,
+not mid-publisher external stage writes. Navigation issues each next fresh input
+only after ownership resumes; three prior tests pressing B during reconfiguration
+are preserved as negative logs, and input-edge preservation during cold loading
+is not claimed. No production change followed these fixture clarifications.
+
+Actual Fusion BBZ fixed save independently containsOwner4250/Cold0/Mode2/Main1,
+429 native updates/captures and427 presentations, compared with the original
+freeze'sOwner0/Cold1/no updates. This is actual Fusion functional evidence only
+for BBZ, separate from the PicoDrive all-seven cases; other Fusion GUI checks
+belong to the parent. Combined report `test-boss-startup-fixed-summary.json`
+references the actual lost-ACK race,180 guard cases,2,304 FIFO ABI cases and
+both all129-count/partial-resume/cancel proofs. NTSC group4 was not selected or
+run for this startup request.
+
+### Disabled-packet game-over drain gap
+
+The actual Fusion `fusion-fixed-boss5-stall.gsx` is not a cold startup failure:
+CTTZ encounter5/stage0604 had2277 native updates/captures and2276 presentations,
+Owner4250/Mode2, Sonic routine8, lives0 and both GameOverCard actors. Original
+mode0(Sega), saved in SceneBarrier'sD7, matches GameOverCard's normal exit after
+lives exhaustion. Transport/Fault6029 then stalled. Verified shader state was
+Enable0/Active1/Ready0/Arm0 with ticket08E5; the packed layout word at+2 isA000,
+which takes DisableLayer before BossPipeFinish and leaves Active stranded.
+
+Renderer's10E3302BBA2FB4266E748B441664E28DCFAFD95FFA7786E3535AA1A64B06054C
+clears only an abandoned unarmed Active at Master's ReadCommand/ReadLegacy when
+Enable0/Ready0/Arm0. `test_boss_disabled_drain.py` executes the actual disabled
+DecodeFrame→DisableLayer path and then actual native Drain/slave command:
+7B17 control reproducesActive1/Mode2/Fault6029;10E3 completesActive0/Mode0/Fault0.
+Five negative READY1/2 and/orARM1 boundary cases retain Active and receive no
+Drain ACK; full physical CLUT and actual native-read FSbit remain unchanged.
+Enable1/Ready0/Arm0 at ReadCommand also retains Active. No ACK, FS event, palette,
+or render predicate is fabricated. The fixture permits the unchanged32767-poll
+production timeout to finish beyond the generic Native mailbox's3-frame helper
+budget. These are selected functional state fixtures, not NTSC acceptance.
+
+Latest10E3302B lifecycle rerun passed all fourteen all-seven paired/solo
+startup/retry/debug-placement/hub/title cases,42 debug roundtrips, plus the
+separate seven-boss cold/debug fixture's21 roundtrips. The actual lost-ACK
+negative/positive regression and180 consume-scope/register cases also passed
+again on this exact hash. Results are in
+`test-boss-drain-fixed-lifecycle-summary.json`; these are PicoDrive functional
+checks with Fusion GUI evidence reported separately. NTSC group4 remained
+unselected and was not run. No production changes were needed during this rerun.

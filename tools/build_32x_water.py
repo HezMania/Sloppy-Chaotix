@@ -3,7 +3,8 @@ import json,struct
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'32x/generated'
 HUD=set(range(116,124))|set(range(240,256))
-def plans(bank,report,*,base=None,actor_indices=None,report_name='water-palette-plans.json',tail_indices=None,hud_indices=(),hud_fixed_indices=None,idempotent_indices=(),common_indices=(),relocatable_indices=(),compact=False,tint_overrides=None):
+def plans(bank,report,*,base=None,actor_indices=None,report_name='water-palette-plans.json',tail_indices=None,hud_indices=(),hud_fixed_indices=None,idempotent_indices=(),common_indices=(),relocatable_indices=(),compact=False,tint_overrides=None,exclusive_wet_indices=()):
+ exclusive_wet_indices=set(exclusive_wet_indices)
  tint_overrides=tint_overrides or {}
  def tint(i,value):return tint_overrides.get(i,value-((value>>2)&0x1ce7))
  base=list(struct.unpack('>256H',(OUT/'ttz-palette.bin').read_bytes()))if base is None else list(base)
@@ -28,13 +29,14 @@ def plans(bank,report,*,base=None,actor_indices=None,report_name='water-palette-
   palette=[0]*256;reserved={0}|hud|set(range(64,96))|fixed_world;used=set(reserved)
   for i in {0}|hud|set(range(64,80))|fixed_world:palette[i]=source[i]
   for i in range(16):palette[80+i]=source[64+i]-((source[64+i]>>2)&0x1ce7)
-  by_color={palette[i]:i for i in sorted(reserved)}
+  by_color={palette[i]:i for i in sorted(reserved)if i or not exclusive_wet_indices}
   free=iter(i for i in range(1,256)if i not in reserved)
   dry=bytearray(range(256));wet=bytearray(range(256))
+  private=set()
   stable_colors={tint(i,source[i])for i in idempotent_indices}
   def allocate(color,preferred=None):
    if compact and color in stable_colors:
-    safe=next((j for j in used if palette[j]==color and j not in world),None)
+    safe=next((j for j in used if (j or not exclusive_wet_indices) and palette[j]==color and j not in world and j not in private),None)
     if safe is not None:return safe
     index=next((j for j in range(1,256)if j not in used and j not in reserved and j not in world),None)
     if index is not None:
@@ -47,11 +49,16 @@ def plans(bank,report,*,base=None,actor_indices=None,report_name='water-palette-
    return by_color[color]
   for i in world:dry[i]=i if i in fixed_world else allocate(source[i],i)
   for i in sorted(world,key=lambda i:(i not in idempotent_indices,i)) if compact else world:
+   if i in exclusive_wet_indices:
+    try:index=next(j for j in range(1,256) if j not in used and j not in reserved and j not in world)
+    except StopIteration:raise AssertionError(("Private water CLUT exhausted",time,i,len(used)))
+    used.add(index);private.add(index);palette[index]=tint(i,source[i]);wet[i]=index
+    continue
    if i in dry_only:wet[i]=dry[i];continue
    color=tint(i,source[i])
    if color==source[i]:wet[i]=dry[i];continue
    if i in idempotent_indices:
-    safe=[j for j in used if palette[j]==color and (j not in world or j in dry_only or source[j]-((source[j]>>2)&0x1ce7)==source[j])]
+    safe=[j for j in used if (j or not exclusive_wet_indices) and j not in private and palette[j]==color and (j not in world or j in dry_only or source[j]-((source[j]>>2)&0x1ce7)==source[j])]
     if safe:wet[i]=min(safe)
     else:
      try:index=next(j for j in (range(1,256) if compact else free) if j not in used and j not in reserved and (not compact or j not in world))
@@ -71,5 +78,10 @@ def plans(bank,report,*,base=None,actor_indices=None,report_name='water-palette-
   for i in ring_colors|set(water):assert wet[wet[i]]==wet[i],('Wet rings require an idempotent output slot',time,i,wet[i])
   output.extend(struct.pack('>256H',*palette));output.extend(dry);output.extend(wet)
   reports.append(dict(time=time*2,occupied_entries=len(used),dry_map=list(dry),wet_map=list(wet),palette=palette))
- (OUT/report_name).write_text(json.dumps(dict(exact_rgb555=True,world_indices=world,plans=reports),indent=2)+'\n')
+ # Publish whole reports atomically. Palette generation rewrites this working
+ # file for each profile; readers must never see a truncated intermediate JSON.
+ report=OUT/report_name
+ temporary=report.with_suffix(report.suffix+'.tmp')
+ temporary.write_text(json.dumps(dict(exact_rgb555=True,world_indices=world,plans=reports),indent=2)+'\n')
+ temporary.replace(report)
  return output

@@ -90,7 +90,17 @@ SlavePipeNoAck:
 SlaveNotHudFirst:
         add #2,r2
         cmp/eq r2,r0
-        bt SlaveHudFirst
+        bf SuperCheckPaletteCommand
+        bra SlaveHudFirst
+        nop
+SuperCheckPaletteCommand:
+        mov.w #$6015,r2
+        cmp/eq r2,r0
+        bf SuperNotPaletteCommand
+        mov.l #SuperPaletteCommand,r0
+        jmp @r0
+        nop
+SuperNotPaletteCommand:
         mov.w #$6011,r2
         cmp/eq r2,r0
         bt SlavePlayerBankCommand
@@ -355,13 +365,22 @@ RendererPaletteReady:
         mov.w #$3210,r0
         mov.w r0,@r1
         ; Slave readiness was already published; COM14 becomes camera Y later.
+        bra MainLoop
+        nop
+        lits
 MainLoop:
         mov.l #$20004022,r1
         mov.w @r1,r0
         cmp/eq #-1,r0
         bt BankParkBlank
         cmp/eq #-2,r0
+        bt BankParkLive
+        cmp/eq #-3,r0
         bf ReadCommand
+        mov #3,r0
+        bra BankParkReady
+        nop
+BankParkLive:
         mov #2,r0
         bra BankParkReady
         nop
@@ -457,6 +476,9 @@ BossFrameCaptured:
         jsr @r0
         nop
         mov.l #WaterPlayerPalette,r0
+        jsr @r0
+        nop
+        mov.l #SuperPaletteUpdate,r0
         jsr @r0
         nop
         bsr DecodeHud
@@ -913,10 +935,9 @@ DecodeTailsGait:
         mov r7,r0
         shlr8 r0
         shlr r0
-        mov #8,r6
-        cmp/hs r6,r0
-        bt DecodeTailsRun
-        add #$E,r0
+        mov.l #SuperGaitFrame,r6
+        jsr @r6
+        nop
         bra StoreTailsGait
         nop
 DecodeTailsRun:
@@ -2689,8 +2710,30 @@ RotatedClipRight:
         bf RotatedSpan
         mov r0,r7
 RotatedSpan:
+        mov.l #$20000000+SuperPaletteState,r0
+        mov.l @r0,r0
+        tst r0,r0
+        bt RotatedSourceClipped
+        mov.l @(4,r6),r2
+        shll8 r2
+        mov.l @(8,r6),r3
+        shll8 r3
+        mov.l #$20000120,r1 ; metadata+288, uncached resident helper
+        add r1,r0
+        jsr @r0
+        nop
+        cmp/pl r7
+        bf NextRotatedRow
+RotatedSourceClipped:
         bsr BeginMaskSpan
         nop
+        ; SuperTrimSpan already bounded the complete source row, including
+        ; all remaining terrain-mask chunks. Activation occurs while parked.
+        mov.l #$20000000+SuperPaletteState,r0
+        mov.l @r0,r0
+        tst r0,r0
+SuperInsideBranch:
+        bf SuperInsideSource
         ; U and V advance linearly. If both endpoints lie inside the crop,
         ; the complete span can omit its per-pixel bounds checks.
         mov.l @(4,r6),r2
@@ -2713,6 +2756,7 @@ RotatedSpan:
         add r10,r0
         cmp/hs r3,r0
         bt RotatedCheckedSpan
+SuperInsideSource:
         mov.l #ActorRows,r2
 DrawInsidePixel:
         shll r4
@@ -2770,7 +2814,7 @@ SkipPixel:
 RotatedSpanDone:
         mov.l #DrawWork,r6
         tst r7,r7
-        bf RotatedSpan
+        bf RotatedSourceClipped
 NextRotatedRow:
         mov.l @(12,r6),r0
         mov.l @(28,r6),r1
@@ -4011,3 +4055,4 @@ CommonRLEPixels: equ BGTexture+46080
         include "32x/object-small-mask.asm"
 
         include "32x/water-palette.asm"
+        include "32x/super-palette.asm"

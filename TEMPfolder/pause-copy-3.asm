@@ -6,9 +6,10 @@
  beq.s Found
  lea ($FF4E00).l,a0
 Found:
- lea ($FF2000).l,a1
- move.w #1151,d1
+ move.l a0,($FF7EC0).l
+ lea ($FF7E80).l,a1
+ moveq #15,d1
 Copy: move.l (a0)+,(a1)+
  dbf d1,Copy
  movem.l (sp)+,d0-d1/a0-a1
- jmp ($3B1442).l
+ jmp ($3B1506).l
